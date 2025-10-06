@@ -36,7 +36,9 @@
 - 코스 상태 `published`만 신청 가능
 - 중복 신청 불가
 - `enrollments` 테이블에 기록 생성
+- 수강신청 시, 해당 `courses` 레코드의 `enrollments_count`를 1 증가시킨다.
 - 수강취소 시 대시보드/내 코스에서 제거, 성적 집계 제외
+- 수강취소 시, 해당 `courses` 레코드의 `enrollments_count`를 1 감소시킨다.
 
 **출력**
 
@@ -87,7 +89,7 @@
 
 **입력**
 
-- Text 필드(필수) + Link 필드(선택, URL 형식)
+- Text 필드(필수), Link 필드(선택, URL 형식) **(파일 업로드는 현재 미지원)**
 - 제출 버튼 클릭
 
 **처리 (정책)**
@@ -100,6 +102,7 @@
 
 - 재제출 허용 여부 검증
 - 텍스트/링크 유효성 검사
+- `status`가 `resubmission_required`인 과제를 재제출할 때도, `assignments`의 `due_date`를 기준으로 `late` 여부를 판단하여 기록한다.
 
 **출력**
 
@@ -156,7 +159,7 @@
 
 - 소유자만 접근 가능
 - `draft → published` 전환 시 공개
-- `published → archived` 전환 시 신규 수강 차단
+- `published → archived` 전환 시 신규 수강을 차단하며, 해당 코스에 속한 모든 `published` 상태의 과제는 자동으로 `closed` 상태로 변경된다.
 
 **출력**
 

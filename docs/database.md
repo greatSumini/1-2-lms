@@ -97,6 +97,7 @@
 | title | text | NOT NULL | 코스 제목 |
 | description | text | NOT NULL | 코스 소개 |
 | curriculum | text | | 커리큘럼 (텍스트 또는 JSON) |
+| enrollments_count | integer | NOT NULL, DEFAULT 0 | 수강생 수 (카운트 캐시) |
 | status | text | NOT NULL, DEFAULT 'draft', CHECK IN ('draft', 'published', 'archived') | 코스 상태 |
 | created_at | timestamptz | NOT NULL, DEFAULT now() | 생성 일시 |
 | updated_at | timestamptz | NOT NULL, DEFAULT now() | 수정 일시 |
@@ -107,6 +108,7 @@
 - `idx_courses_category_id` ON `category_id`
 - `idx_courses_difficulty_id` ON `difficulty_id`
 - `idx_courses_created_at` ON `created_at` (정렬용)
+- `idx_courses_enrollments_count` ON `enrollments_count` (인기순 정렬용)
 
 **정책**
 - Instructor만 본인 코스 생성/수정 가능
@@ -186,6 +188,7 @@
 | learner_id | uuid | NOT NULL, FK → profiles(id) | 학습자 ID |
 | submission_text | text | NOT NULL | 제출 텍스트 (필수) |
 | submission_link | text | | 제출 링크 (선택, URL 형식) |
+| submission_file_url | text | | 제출 파일 URL (Supabase Storage 연동용, 향후 확장) |
 | is_late | boolean | NOT NULL, DEFAULT false | 지각 여부 |
 | score | decimal(5,2) | CHECK (score IS NULL OR (score >= 0 AND score <= 100)) | 점수 (0~100) |
 | feedback | text | | 피드백 |
@@ -210,6 +213,7 @@
 - 마감일 후 + `allow_late=true`: `is_late=true`
 - 마감일 후 + `allow_late=false`: 제출 차단
 - 재제출: `allow_resubmit=true` 시 UPDATE 가능
+- 재제출 시 `submission_text`, `submission_link`, `submitted_at` 등은 갱신되지만, `is_late` 값은 재제출 시점이 아닌 최초 `assignments.due_date`를 기준으로 계산되어야 한다.
 - Instructor는 본인 코스 과제의 제출물만 채점 가능
 
 ---
@@ -245,7 +249,17 @@
 
 ## 3. 주요 비즈니스 룰 (데이터베이스 관점)
 
-### 3.1 과제 제출 시 지각 여부 판단
+### 3.1 코스 Archive 시 과제 상태 동기화
+`courses` 테이블의 `status`가 `archived`로 변경될 때, 해당 `course_id`를 참조하는 `assignments` 중 `status`가 `published`인 모든 과제를 `closed`로 업데이트하는 로직이 필요하다. (애플리케이션 또는 트리거로 구현)
+
+```sql
+-- 코스 Archive 시 과제 자동 Close
+UPDATE assignments
+SET status = 'closed'
+WHERE course_id = ? AND status = 'published';
+```
+
+### 3.2 과제 제출 시 지각 여부 판단
 ```sql
 -- 제출 시점에서 is_late 계산
 is_late = (NOW() > assignments.due_date)
@@ -256,7 +270,7 @@ IF is_late = true AND assignments.allow_late = false THEN
 END IF;
 ```
 
-### 3.2 재제출 가능 여부
+### 3.3 재제출 가능 여부
 ```sql
 -- 재제출 요청 시
 IF assignments.allow_resubmit = false THEN
@@ -267,7 +281,7 @@ END IF;
 UPDATE submissions SET status = 'resubmission_required' WHERE id = ?;
 ```
 
-### 3.3 코스 총점 계산
+### 3.4 코스 총점 계산
 ```sql
 -- 과제별 점수 × 비중 합산
 SELECT
@@ -279,7 +293,7 @@ WHERE learner_id = ? AND status = 'graded'
 GROUP BY course_id;
 ```
 
-### 3.4 진행률 계산
+### 3.5 진행률 계산
 ```sql
 -- 완료 과제 수 / 전체 과제 수
 SELECT
@@ -293,7 +307,7 @@ WHERE learner_id = ?
 GROUP BY course_id;
 ```
 
-### 3.5 채점 대기 수 (Instructor)
+### 3.6 채점 대기 수 (Instructor)
 ```sql
 SELECT COUNT(*)
 FROM submissions s
@@ -354,5 +368,5 @@ WHERE status = 'published' AND due_date < NOW();
 - **알림**: `notifications` 테이블 (과제 마감 알림, 채점 완료 알림 등)
 - **댓글/Q&A**: `comments` 테이블 (과제/코스별 질문/답변)
 - **평점/리뷰**: `reviews` 테이블 (코스 평점 및 후기)
-- **파일 업로드**: 제출물 파일 저장 (Supabase Storage 연동)
+- **파일 업로드**: `submissions` 테이블에 `submission_file_url` 컬럼을 추가하고, Supabase Storage와 연동하여 과제 파일 제출 기능 구현 (현재 컬럼은 추가되어 있으나 기능 미구현)
 - **감사 로그**: `audit_logs` 테이블 (민감한 작업 이력)
