@@ -1,19 +1,51 @@
 'use client';
 
 import { CourseForm } from '@/features/courses/components/course-form';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Card, CardContent } from '@/components/ui/card';
+import { useActiveCategories } from '@/features/metadata/hooks/useActiveCategories';
+import { useActiveDifficulties } from '@/features/metadata/hooks/useActiveDifficulties';
 
 export default function CreateCoursePage() {
-  // TODO: 실제로는 카테고리/난이도 데이터를 fetch해야 함
-  const mockCategories = [
-    { id: '550e8400-e29b-41d4-a716-446655440001', name: '프로그래밍' },
-    { id: '550e8400-e29b-41d4-a716-446655440002', name: '디자인' },
-  ];
+  const { data: categoriesData, isLoading: isCategoriesLoading } = useActiveCategories();
+  const { data: difficultiesData, isLoading: isDifficultiesLoading } = useActiveDifficulties();
 
-  const mockDifficulties = [
-    { id: '660e8400-e29b-41d4-a716-446655440001', name: '초급', level: 1 },
-    { id: '660e8400-e29b-41d4-a716-446655440002', name: '중급', level: 2 },
-    { id: '660e8400-e29b-41d4-a716-446655440003', name: '고급', level: 3 },
-  ];
+  // 로딩 상태 처리
+  if (isCategoriesLoading || isDifficultiesLoading) {
+    return (
+      <div className="container mx-auto max-w-2xl py-8">
+        <Skeleton className="h-10 w-64 mb-4" />
+        <Skeleton className="h-96 w-full" />
+      </div>
+    );
+  }
+
+  // 에러 상태 처리
+  if (!categoriesData || !difficultiesData) {
+    return (
+      <div className="container mx-auto max-w-2xl py-8">
+        <Card>
+          <CardContent className="pt-6">
+            <div className="text-center text-destructive">
+              메타데이터를 불러올 수 없습니다.
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  // API 데이터를 CourseForm이 요구하는 형식으로 변환
+  const categories = categoriesData.categories.map((cat) => ({
+    id: cat.id,
+    name: cat.name,
+  }));
+
+  const difficulties = difficultiesData.difficulties.map((diff) => ({
+    id: diff.id,
+    name: diff.name,
+    level: diff.level,
+  }));
 
   return (
     <div className="container mx-auto max-w-2xl py-8">
@@ -25,8 +57,8 @@ export default function CreateCoursePage() {
       </div>
       <CourseForm
         mode="create"
-        categories={mockCategories}
-        difficulties={mockDifficulties}
+        categories={categories}
+        difficulties={difficulties}
       />
     </div>
   );

@@ -6,6 +6,8 @@ import { CourseForm } from '@/features/courses/components/course-form';
 import { CourseActions } from '@/features/courses/components/course-actions';
 import { CourseStatusBadge } from '@/features/courses/components/course-status-badge';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useActiveCategories } from '@/features/metadata/hooks/useActiveCategories';
+import { useActiveDifficulties } from '@/features/metadata/hooks/useActiveDifficulties';
 
 interface EditCoursePageProps {
   params: Promise<{ courseId: string }>;
@@ -14,20 +16,11 @@ interface EditCoursePageProps {
 export default function EditCoursePage({ params }: EditCoursePageProps) {
   const { courseId } = use(params);
   const { data: course, isLoading, error } = useInstructorCourseDetail(courseId);
+  const { data: categoriesData, isLoading: isCategoriesLoading } = useActiveCategories();
+  const { data: difficultiesData, isLoading: isDifficultiesLoading } = useActiveDifficulties();
 
-  // TODO: 실제로는 카테고리/난이도 데이터를 fetch해야 함
-  const mockCategories = [
-    { id: '550e8400-e29b-41d4-a716-446655440001', name: '프로그래밍' },
-    { id: '550e8400-e29b-41d4-a716-446655440002', name: '디자인' },
-  ];
-
-  const mockDifficulties = [
-    { id: '660e8400-e29b-41d4-a716-446655440001', name: '초급', level: 1 },
-    { id: '660e8400-e29b-41d4-a716-446655440002', name: '중급', level: 2 },
-    { id: '660e8400-e29b-41d4-a716-446655440003', name: '고급', level: 3 },
-  ];
-
-  if (isLoading) {
+  // 로딩 상태 처리
+  if (isLoading || isCategoriesLoading || isDifficultiesLoading) {
     return (
       <div className="container mx-auto max-w-2xl py-8">
         <Skeleton className="h-10 w-64 mb-2" />
@@ -41,17 +34,30 @@ export default function EditCoursePage({ params }: EditCoursePageProps) {
     );
   }
 
-  if (error || !course) {
+  // 에러 상태 처리
+  if (error || !course || !categoriesData || !difficultiesData) {
     return (
       <div className="container mx-auto max-w-2xl py-8">
         <div className="text-center">
           <p className="text-destructive">
-            {error?.message || '코스를 불러올 수 없습니다.'}
+            {error?.message || '데이터를 불러올 수 없습니다.'}
           </p>
         </div>
       </div>
     );
   }
+
+  // API 데이터를 CourseForm이 요구하는 형식으로 변환
+  const categories = categoriesData.categories.map((cat) => ({
+    id: cat.id,
+    name: cat.name,
+  }));
+
+  const difficulties = difficultiesData.difficulties.map((diff) => ({
+    id: diff.id,
+    name: diff.name,
+    level: diff.level,
+  }));
 
   const defaultValues = {
     title: course.title,
@@ -84,8 +90,8 @@ export default function EditCoursePage({ params }: EditCoursePageProps) {
         mode="edit"
         courseId={courseId}
         defaultValues={defaultValues}
-        categories={mockCategories}
-        difficulties={mockDifficulties}
+        categories={categories}
+        difficulties={difficulties}
       />
     </div>
   );
