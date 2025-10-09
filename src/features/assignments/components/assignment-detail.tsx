@@ -126,7 +126,24 @@ export const AssignmentDetail = ({ assignmentId }: AssignmentDetailProps) => {
       <AssignmentSubmissionStatus assignment={assignment} />
 
       {assignment.canSubmit && submissionCheck.canSubmit ? (
-        <SubmissionForm assignmentId={assignment.id} />
+        <Card>
+          <CardContent className="pt-6">
+            <div className="flex justify-center">
+              <Button
+                size="lg"
+                onClick={() =>
+                  router.push(
+                    `/courses/my/${assignment.courseId}/assignments/${assignment.id}/submit`,
+                  )
+                }
+              >
+                {assignment.submission?.status === 'resubmission_required'
+                  ? '재제출하기'
+                  : '제출하기'}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
       ) : (
         <Alert>
           <AlertDescription>

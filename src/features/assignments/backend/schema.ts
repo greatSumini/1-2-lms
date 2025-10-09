@@ -77,9 +77,31 @@ export const AssignmentDetailResponseSchema = z.object({
   canSubmit: z.boolean(),
 });
 
+// 제출 요청 스키마
+export const SubmitAssignmentRequestSchema = z.object({
+  submissionText: z.string().min(1, '제출 텍스트는 필수 항목입니다.'),
+  submissionLink: z.string().url('올바른 URL 형식을 입력해주세요.').optional().nullable(),
+});
+
+// 재제출 요청 스키마 (동일한 구조)
+export const ResubmitAssignmentRequestSchema = SubmitAssignmentRequestSchema;
+
+// 제출 응답 스키마
+export const SubmitAssignmentResponseSchema = z.object({
+  submissionId: z.string().uuid(),
+  assignmentId: z.string().uuid(),
+  status: z.enum(['submitted', 'graded', 'resubmission_required']),
+  isLate: z.boolean(),
+  submittedAt: z.string(),
+  message: z.string(),
+});
+
 // TypeScript 타입 추출
 export type AssignmentRow = z.infer<typeof AssignmentRowSchema>;
 export type SubmissionRow = z.infer<typeof SubmissionRowSchema>;
 export type AssignmentItem = z.infer<typeof AssignmentItemSchema>;
 export type AssignmentListResponse = z.infer<typeof AssignmentListResponseSchema>;
 export type AssignmentDetailResponse = z.infer<typeof AssignmentDetailResponseSchema>;
+export type SubmitAssignmentRequest = z.infer<typeof SubmitAssignmentRequestSchema>;
+export type ResubmitAssignmentRequest = z.infer<typeof ResubmitAssignmentRequestSchema>;
+export type SubmitAssignmentResponse = z.infer<typeof SubmitAssignmentResponseSchema>;
