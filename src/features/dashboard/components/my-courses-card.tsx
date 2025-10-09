@@ -76,7 +76,7 @@ export function MyCoursesCard({ courses }: MyCoursesCardProps) {
               <div
                 key={course.courseId}
                 className="flex items-start justify-between p-3 border rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 cursor-pointer transition-colors"
-                onClick={() => router.push(`/instructor/courses/${course.courseId}/manage`)}
+                onClick={() => router.push(`/instructor/courses/${course.courseId}/edit`)}
               >
                 <div className="flex-1">
                   <div className="flex items-center gap-2 mb-1">

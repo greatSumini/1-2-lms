@@ -16,6 +16,8 @@ import {
   getDifficulties,
   createDifficulty,
   updateDifficulty,
+  getActiveCategories,
+  getActiveDifficulties,
 } from './service';
 
 export const registerMetadataRoutes = (app: Hono<AppEnv>) => {
@@ -174,4 +176,32 @@ export const registerMetadataRoutes = (app: Hono<AppEnv>) => {
       return respond(c, result);
     },
   );
+
+  /**
+   * GET /api/metadata/categories
+   * 활성화된 카테고리 목록 조회 (공개)
+   */
+  app.get('/api/metadata/categories', async (c) => {
+    const logger = getLogger(c);
+    logger.info('Fetching active categories (public)');
+
+    const supabase = getSupabase(c);
+    const result = await getActiveCategories(supabase);
+
+    return respond(c, result);
+  });
+
+  /**
+   * GET /api/metadata/difficulties
+   * 활성화된 난이도 목록 조회 (공개)
+   */
+  app.get('/api/metadata/difficulties', async (c) => {
+    const logger = getLogger(c);
+    logger.info('Fetching active difficulties (public)');
+
+    const supabase = getSupabase(c);
+    const result = await getActiveDifficulties(supabase);
+
+    return respond(c, result);
+  });
 };

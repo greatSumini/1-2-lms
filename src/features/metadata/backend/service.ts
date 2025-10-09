@@ -426,3 +426,88 @@ export const updateDifficulty = async (
     );
   }
 };
+
+/**
+ * 활성화된 카테고리 목록 조회 (공개용)
+ */
+export const getActiveCategories = async (
+  supabase: SupabaseClient,
+): Promise<HandlerResult<CategoriesListResponse, MetadataServiceError>> => {
+  try {
+    const { data: categories, error, count } = await supabase
+      .from('categories')
+      .select('*', { count: 'exact' })
+      .eq('is_active', true)
+      .order('name', { ascending: true });
+
+    if (error || !categories) {
+      return failure(
+        500,
+        metadataErrorCodes.invalidRequest,
+        error?.message || '카테고리 목록 조회에 실패했습니다.',
+      );
+    }
+
+    const formattedCategories = categories.map((cat: any) => ({
+      id: cat.id,
+      name: cat.name,
+      isActive: cat.is_active,
+      createdAt: cat.created_at,
+      updatedAt: cat.updated_at,
+    }));
+
+    return success({
+      categories: formattedCategories,
+      total: count || 0,
+    });
+  } catch (err) {
+    return failure(
+      500,
+      metadataErrorCodes.invalidRequest,
+      err instanceof Error ? err.message : 'Unknown error',
+    );
+  }
+};
+
+/**
+ * 활성화된 난이도 목록 조회 (공개용)
+ */
+export const getActiveDifficulties = async (
+  supabase: SupabaseClient,
+): Promise<HandlerResult<DifficultiesListResponse, MetadataServiceError>> => {
+  try {
+    const { data: difficulties, error, count } = await supabase
+      .from('difficulty_levels')
+      .select('*', { count: 'exact' })
+      .eq('is_active', true)
+      .order('level', { ascending: true });
+
+    if (error || !difficulties) {
+      return failure(
+        500,
+        metadataErrorCodes.invalidRequest,
+        error?.message || '난이도 목록 조회에 실패했습니다.',
+      );
+    }
+
+    const formattedDifficulties = difficulties.map((diff: any) => ({
+      id: diff.id,
+      name: diff.name,
+      level: diff.level,
+      isActive: diff.is_active,
+      createdAt: diff.created_at,
+      updatedAt: diff.updated_at,
+    }));
+
+    return success({
+      difficulties: formattedDifficulties,
+      total: count || 0,
+    });
+  } catch (err) {
+    return failure(
+      500,
+      metadataErrorCodes.invalidRequest,
+      err instanceof Error ? err.message : 'Unknown error',
+    );
+  }
+};
