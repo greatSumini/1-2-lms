@@ -121,19 +121,3 @@ export const signupUser = async (
     201,
   );
 };
-
-export const logoutUser = async (
-  client: SupabaseClient,
-): Promise<HandlerResult<{ success: boolean }, AuthServiceError, unknown>> => {
-  const { error } = await client.auth.signOut();
-
-  if (error) {
-    return failure(
-      500,
-      authErrorCodes.authCreationFailed,
-      '로그아웃에 실패했습니다.',
-    );
-  }
-
-  return success({ success: true }, 200);
-};

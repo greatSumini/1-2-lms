@@ -1,8 +1,7 @@
 "use client";
 
 import { useMutation } from '@tanstack/react-query';
-import { apiClient } from '@/lib/remote/api-client';
-import type { LogoutResponse } from '../lib/dto';
+import { getSupabaseBrowserClient } from '@/lib/supabase/browser-client';
 import { useCurrentUserContext } from '../context/current-user-context';
 import { useRouter } from 'next/navigation';
 
@@ -12,8 +11,15 @@ export const useLogout = () => {
 
   return useMutation({
     mutationFn: async () => {
-      const response = await apiClient.post('/api/auth/logout');
-      return response.data as LogoutResponse;
+      // 클라이언트에서 직접 Supabase signOut을 호출하여 쿠키를 초기화합니다
+      const supabase = getSupabaseBrowserClient();
+      const { error } = await supabase.auth.signOut();
+
+      if (error) {
+        throw new Error(error.message);
+      }
+
+      return { success: true };
     },
     onSuccess: async () => {
       // 현재 사용자 상태를 갱신하여 로그아웃 상태로 만듭니다
