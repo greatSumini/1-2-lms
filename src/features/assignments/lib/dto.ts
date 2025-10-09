@@ -49,3 +49,11 @@ export {
   type RequestResubmissionResponse,
   type SubmissionDetailResponse,
 } from '@/features/assignments/backend/schema';
+
+export {
+  getAssignmentStatusText,
+  getAssignmentStatusColor,
+  canPublish,
+  canClose,
+  type AssignmentStatus,
+} from './assignment-status-utils';
