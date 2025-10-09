@@ -1,4 +1,5 @@
 export {
+  // Learner DTO
   AssignmentItemSchema,
   AssignmentListResponseSchema,
   AssignmentDetailResponseSchema,
@@ -11,4 +12,28 @@ export {
   type SubmitAssignmentRequest,
   type ResubmitAssignmentRequest,
   type SubmitAssignmentResponse,
+
+  // Instructor DTO
+  CreateAssignmentRequestSchema,
+  UpdateAssignmentRequestSchema,
+  PublishAssignmentResponseSchema,
+  CloseAssignmentResponseSchema,
+  CreateAssignmentResponseSchema,
+  UpdateAssignmentResponseSchema,
+  MyAssignmentItemSchema,
+  MyAssignmentsResponseSchema,
+  SubmissionItemSchema,
+  SubmissionsQuerySchema,
+  AssignmentSubmissionsResponseSchema,
+  type CreateAssignmentRequest,
+  type UpdateAssignmentRequest,
+  type PublishAssignmentResponse,
+  type CloseAssignmentResponse,
+  type CreateAssignmentResponse,
+  type UpdateAssignmentResponse,
+  type MyAssignmentItem,
+  type MyAssignmentsResponse,
+  type SubmissionItem,
+  type SubmissionsQuery,
+  type AssignmentSubmissionsResponse,
 } from '@/features/assignments/backend/schema';

@@ -5,9 +5,26 @@ import {
   getSupabase,
   type AppEnv,
 } from '@/backend/hono/context';
-import { getCourseAssignments, getAssignmentDetail, submitAssignment, resubmitAssignment } from './service';
+import {
+  getCourseAssignments,
+  getAssignmentDetail,
+  submitAssignment,
+  resubmitAssignment,
+  createAssignment,
+  updateAssignment,
+  publishAssignment,
+  closeAssignment,
+  getMyAssignments,
+  getAssignmentSubmissions,
+} from './service';
 import { assignmentsErrorCodes } from './error';
-import { SubmitAssignmentRequestSchema, ResubmitAssignmentRequestSchema } from './schema';
+import {
+  SubmitAssignmentRequestSchema,
+  ResubmitAssignmentRequestSchema,
+  CreateAssignmentRequestSchema,
+  UpdateAssignmentRequestSchema,
+  SubmissionsQuerySchema,
+} from './schema';
 
 export const registerAssignmentsRoutes = (app: Hono<AppEnv>) => {
   app.get('/api/courses/:courseId/assignments', async (c) => {
@@ -120,6 +137,161 @@ export const registerAssignmentsRoutes = (app: Hono<AppEnv>) => {
 
     const supabase = getSupabase(c);
     const result = await resubmitAssignment(supabase, userId, assignmentId, parsed.data);
+
+    return respond(c, result);
+  });
+
+  // Instructor 라우트
+  app.post('/api/instructor/assignments', async (c) => {
+    const logger = getLogger(c);
+    logger.info('Create assignment request received');
+
+    const userId = c.req.header('x-user-id');
+    if (!userId) {
+      return respond(
+        c,
+        failure(401, assignmentsErrorCodes.unauthorized, '인증이 필요합니다.'),
+      );
+    }
+
+    let body;
+    try {
+      body = await c.req.json();
+    } catch {
+      return respond(
+        c,
+        failure(400, assignmentsErrorCodes.invalidRequest, '잘못된 요청입니다.'),
+      );
+    }
+
+    const parsed = CreateAssignmentRequestSchema.safeParse(body);
+    if (!parsed.success) {
+      const errorMessage = parsed.error.errors[0]?.message || '잘못된 요청입니다.';
+      return respond(
+        c,
+        failure(400, assignmentsErrorCodes.invalidRequest, errorMessage),
+      );
+    }
+
+    const supabase = getSupabase(c);
+    const result = await createAssignment(supabase, userId, parsed.data);
+
+    return respond(c, result);
+  });
+
+  app.get('/api/instructor/assignments', async (c) => {
+    const logger = getLogger(c);
+    logger.info('Get my assignments request received');
+
+    const userId = c.req.header('x-user-id');
+    if (!userId) {
+      return respond(
+        c,
+        failure(401, assignmentsErrorCodes.unauthorized, '인증이 필요합니다.'),
+      );
+    }
+
+    const supabase = getSupabase(c);
+    const result = await getMyAssignments(supabase, userId);
+
+    return respond(c, result);
+  });
+
+  app.patch('/api/instructor/assignments/:id', async (c) => {
+    const logger = getLogger(c);
+    const assignmentId = c.req.param('id');
+    logger.info(`Update assignment request received for assignment ${assignmentId}`);
+
+    const userId = c.req.header('x-user-id');
+    if (!userId) {
+      return respond(
+        c,
+        failure(401, assignmentsErrorCodes.unauthorized, '인증이 필요합니다.'),
+      );
+    }
+
+    let body;
+    try {
+      body = await c.req.json();
+    } catch {
+      return respond(
+        c,
+        failure(400, assignmentsErrorCodes.invalidRequest, '잘못된 요청입니다.'),
+      );
+    }
+
+    const parsed = UpdateAssignmentRequestSchema.safeParse(body);
+    if (!parsed.success) {
+      const errorMessage = parsed.error.errors[0]?.message || '잘못된 요청입니다.';
+      return respond(
+        c,
+        failure(400, assignmentsErrorCodes.invalidRequest, errorMessage),
+      );
+    }
+
+    const supabase = getSupabase(c);
+    const result = await updateAssignment(supabase, userId, assignmentId, parsed.data);
+
+    return respond(c, result);
+  });
+
+  app.patch('/api/instructor/assignments/:id/publish', async (c) => {
+    const logger = getLogger(c);
+    const assignmentId = c.req.param('id');
+    logger.info(`Publish assignment request received for assignment ${assignmentId}`);
+
+    const userId = c.req.header('x-user-id');
+    if (!userId) {
+      return respond(
+        c,
+        failure(401, assignmentsErrorCodes.unauthorized, '인증이 필요합니다.'),
+      );
+    }
+
+    const supabase = getSupabase(c);
+    const result = await publishAssignment(supabase, userId, assignmentId);
+
+    return respond(c, result);
+  });
+
+  app.patch('/api/instructor/assignments/:id/close', async (c) => {
+    const logger = getLogger(c);
+    const assignmentId = c.req.param('id');
+    logger.info(`Close assignment request received for assignment ${assignmentId}`);
+
+    const userId = c.req.header('x-user-id');
+    if (!userId) {
+      return respond(
+        c,
+        failure(401, assignmentsErrorCodes.unauthorized, '인증이 필요합니다.'),
+      );
+    }
+
+    const supabase = getSupabase(c);
+    const result = await closeAssignment(supabase, userId, assignmentId);
+
+    return respond(c, result);
+  });
+
+  app.get('/api/instructor/assignments/:id/submissions', async (c) => {
+    const logger = getLogger(c);
+    const assignmentId = c.req.param('id');
+    logger.info(`Get assignment submissions request received for assignment ${assignmentId}`);
+
+    const userId = c.req.header('x-user-id');
+    if (!userId) {
+      return respond(
+        c,
+        failure(401, assignmentsErrorCodes.unauthorized, '인증이 필요합니다.'),
+      );
+    }
+
+    const query = c.req.query();
+    const parsed = SubmissionsQuerySchema.safeParse(query);
+    const filter = parsed.success ? parsed.data.filter : 'all';
+
+    const supabase = getSupabase(c);
+    const result = await getAssignmentSubmissions(supabase, userId, assignmentId, filter);
 
     return respond(c, result);
   });

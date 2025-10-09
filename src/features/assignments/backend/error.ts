@@ -14,6 +14,21 @@ export const assignmentsErrorCodes = {
   invalidUrl: 'ASSIGNMENTS_INVALID_URL',
   submissionTextRequired: 'ASSIGNMENTS_SUBMISSION_TEXT_REQUIRED',
   submissionNotFound: 'ASSIGNMENTS_SUBMISSION_NOT_FOUND',
+
+  // Instructor 관리 관련 에러 코드
+  notInstructor: 'ASSIGNMENTS_NOT_INSTRUCTOR',
+  notOwner: 'ASSIGNMENTS_NOT_OWNER',
+  courseNotFound: 'ASSIGNMENTS_COURSE_NOT_FOUND',
+  courseArchived: 'ASSIGNMENTS_COURSE_ARCHIVED',
+  invalidDueDate: 'ASSIGNMENTS_INVALID_DUE_DATE',
+  invalidWeight: 'ASSIGNMENTS_INVALID_WEIGHT',
+  cannotModifyPublished: 'ASSIGNMENTS_CANNOT_MODIFY_PUBLISHED',
+  createFailed: 'ASSIGNMENTS_CREATE_FAILED',
+  updateFailed: 'ASSIGNMENTS_UPDATE_FAILED',
+  publishFailed: 'ASSIGNMENTS_PUBLISH_FAILED',
+  closeFailed: 'ASSIGNMENTS_CLOSE_FAILED',
+  missingRequiredFields: 'ASSIGNMENTS_MISSING_REQUIRED_FIELDS',
+  weightWarning: 'ASSIGNMENTS_WEIGHT_WARNING',
 } as const;
 
 export type AssignmentsServiceError = (typeof assignmentsErrorCodes)[keyof typeof assignmentsErrorCodes];

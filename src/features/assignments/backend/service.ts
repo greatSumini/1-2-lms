@@ -9,6 +9,15 @@ import type {
   SubmitAssignmentRequest,
   SubmitAssignmentResponse,
   ResubmitAssignmentRequest,
+  CreateAssignmentRequest,
+  CreateAssignmentResponse,
+  UpdateAssignmentRequest,
+  UpdateAssignmentResponse,
+  PublishAssignmentResponse,
+  CloseAssignmentResponse,
+  MyAssignmentsResponse,
+  AssignmentSubmissionsResponse,
+  SubmissionItem,
 } from './schema';
 
 /**
@@ -594,6 +603,573 @@ export const resubmitAssignment = async (
       isLate: updatedSubmission.is_late,
       submittedAt: updatedSubmission.submitted_at,
       message: '과제가 재제출되었습니다.',
+    });
+  } catch (err) {
+    return failure(
+      500,
+      assignmentsErrorCodes.invalidRequest,
+      err instanceof Error ? err.message : 'Unknown error',
+    );
+  }
+};
+
+/**
+ * Instructor 헬퍼: 코스 소유권 확인
+ */
+export const checkCourseOwnership = async (
+  supabase: SupabaseClient,
+  courseId: string,
+  instructorId: string,
+): Promise<boolean> => {
+  const { data, error } = await supabase
+    .from('courses')
+    .select('id, instructor_id')
+    .eq('id', courseId)
+    .eq('instructor_id', instructorId)
+    .maybeSingle();
+
+  return !error && !!data;
+};
+
+/**
+ * Instructor 헬퍼: 점수 비중 합계 계산
+ */
+export const calculateWeightSum = async (
+  supabase: SupabaseClient,
+  courseId: string,
+  excludeAssignmentId?: string,
+): Promise<number> => {
+  let query = supabase
+    .from('assignments')
+    .select('weight')
+    .eq('course_id', courseId)
+    .in('status', ['draft', 'published', 'closed']);
+
+  if (excludeAssignmentId) {
+    query = query.neq('id', excludeAssignmentId);
+  }
+
+  const { data, error } = await query;
+
+  if (error || !data) {
+    return 0;
+  }
+
+  return data.reduce((sum, row) => sum + (row.weight || 0), 0);
+};
+
+/**
+ * 강사용: 과제 생성
+ */
+export const createAssignment = async (
+  supabase: SupabaseClient,
+  instructorId: string,
+  data: CreateAssignmentRequest,
+): Promise<HandlerResult<CreateAssignmentResponse, AssignmentsServiceError>> => {
+  try {
+    const { data: course, error: courseError } = await supabase
+      .from('courses')
+      .select('id, instructor_id, title, status')
+      .eq('id', data.courseId)
+      .single();
+
+    if (courseError || !course) {
+      return failure(
+        404,
+        assignmentsErrorCodes.courseNotFound,
+        '코스를 찾을 수 없습니다.',
+      );
+    }
+
+    if (course.instructor_id !== instructorId) {
+      return failure(403, assignmentsErrorCodes.notOwner, '권한이 없습니다.');
+    }
+
+    if (course.status === 'archived') {
+      return failure(
+        400,
+        assignmentsErrorCodes.courseArchived,
+        '보관된 코스에는 과제를 생성할 수 없습니다.',
+      );
+    }
+
+    if (new Date(data.dueDate) <= new Date()) {
+      return failure(
+        400,
+        assignmentsErrorCodes.invalidDueDate,
+        '마감일은 현재 시점 이후로 설정해야 합니다.',
+      );
+    }
+
+    const currentWeightSum = await calculateWeightSum(supabase, data.courseId);
+    const newWeightSum = currentWeightSum + data.weight;
+
+    let weightWarning: string | undefined;
+    if (newWeightSum > 100) {
+      weightWarning = `현재 코스의 과제 점수 비중 합계가 ${newWeightSum.toFixed(1)}%로 100%를 초과합니다.`;
+    }
+
+    const { data: assignment, error: createError } = await supabase
+      .from('assignments')
+      .insert({
+        course_id: data.courseId,
+        title: data.title,
+        description: data.description,
+        due_date: data.dueDate,
+        weight: data.weight,
+        allow_late: data.allowLate,
+        allow_resubmit: data.allowResubmit,
+        status: 'draft',
+      })
+      .select('id, title, status, course_id, created_at')
+      .single();
+
+    if (createError || !assignment) {
+      return failure(
+        500,
+        assignmentsErrorCodes.createFailed,
+        createError?.message || '과제 생성 중 오류가 발생했습니다.',
+      );
+    }
+
+    return success(
+      {
+        assignmentId: assignment.id,
+        title: assignment.title,
+        status: assignment.status as 'draft' | 'published' | 'closed',
+        courseId: assignment.course_id,
+        createdAt: assignment.created_at,
+        message: '과제가 성공적으로 임시 저장되었습니다.',
+        weightWarning,
+      },
+      201,
+    );
+  } catch (err) {
+    return failure(
+      500,
+      assignmentsErrorCodes.createFailed,
+      err instanceof Error ? err.message : 'Unknown error',
+    );
+  }
+};
+
+/**
+ * 강사용: 과제 수정
+ */
+export const updateAssignment = async (
+  supabase: SupabaseClient,
+  instructorId: string,
+  assignmentId: string,
+  data: UpdateAssignmentRequest,
+): Promise<HandlerResult<UpdateAssignmentResponse, AssignmentsServiceError>> => {
+  try {
+    const { data: assignment, error: checkError } = await supabase
+      .from('assignments')
+      .select('id, course_id, status, title')
+      .eq('id', assignmentId)
+      .single();
+
+    if (checkError || !assignment) {
+      return failure(
+        404,
+        assignmentsErrorCodes.assignmentNotFound,
+        '과제를 찾을 수 없습니다.',
+      );
+    }
+
+    const isOwner = await checkCourseOwnership(
+      supabase,
+      assignment.course_id,
+      instructorId,
+    );
+
+    if (!isOwner) {
+      return failure(403, assignmentsErrorCodes.notOwner, '권한이 없습니다.');
+    }
+
+    const updateData: Record<string, unknown> = {};
+    if (data.title !== undefined) updateData.title = data.title;
+    if (data.description !== undefined) updateData.description = data.description;
+
+    const { data: updated, error: updateError } = await supabase
+      .from('assignments')
+      .update(updateData)
+      .eq('id', assignmentId)
+      .select('id, title, updated_at')
+      .single();
+
+    if (updateError || !updated) {
+      return failure(
+        500,
+        assignmentsErrorCodes.updateFailed,
+        updateError?.message || '과제 수정 중 오류가 발생했습니다.',
+      );
+    }
+
+    return success({
+      assignmentId: updated.id,
+      title: updated.title,
+      updatedAt: updated.updated_at,
+      message: '과제가 성공적으로 수정되었습니다.',
+    });
+  } catch (err) {
+    return failure(
+      500,
+      assignmentsErrorCodes.updateFailed,
+      err instanceof Error ? err.message : 'Unknown error',
+    );
+  }
+};
+
+/**
+ * 강사용: 과제 게시
+ */
+export const publishAssignment = async (
+  supabase: SupabaseClient,
+  instructorId: string,
+  assignmentId: string,
+): Promise<HandlerResult<PublishAssignmentResponse, AssignmentsServiceError>> => {
+  try {
+    const { data: assignment, error: checkError } = await supabase
+      .from('assignments')
+      .select('id, course_id, status, title, description, due_date, weight')
+      .eq('id', assignmentId)
+      .single();
+
+    if (checkError || !assignment) {
+      return failure(
+        404,
+        assignmentsErrorCodes.assignmentNotFound,
+        '과제를 찾을 수 없습니다.',
+      );
+    }
+
+    const isOwner = await checkCourseOwnership(
+      supabase,
+      assignment.course_id,
+      instructorId,
+    );
+
+    if (!isOwner) {
+      return failure(403, assignmentsErrorCodes.notOwner, '권한이 없습니다.');
+    }
+
+    if (assignment.status !== 'draft') {
+      return failure(
+        400,
+        assignmentsErrorCodes.publishFailed,
+        '이미 게시된 과제입니다.',
+      );
+    }
+
+    if (!assignment.title || !assignment.description || !assignment.due_date) {
+      return failure(
+        400,
+        assignmentsErrorCodes.missingRequiredFields,
+        '필수 정보를 모두 입력해주세요.',
+      );
+    }
+
+    const { data: course, error: courseError } = await supabase
+      .from('courses')
+      .select('status')
+      .eq('id', assignment.course_id)
+      .single();
+
+    if (courseError || !course) {
+      return failure(
+        404,
+        assignmentsErrorCodes.courseNotFound,
+        '코스를 찾을 수 없습니다.',
+      );
+    }
+
+    if (course.status === 'archived') {
+      return failure(
+        400,
+        assignmentsErrorCodes.courseArchived,
+        '보관된 코스의 과제는 게시할 수 없습니다.',
+      );
+    }
+
+    const { data: updated, error: updateError } = await supabase
+      .from('assignments')
+      .update({ status: 'published' })
+      .eq('id', assignmentId)
+      .select('id, status')
+      .single();
+
+    if (updateError || !updated) {
+      return failure(
+        500,
+        assignmentsErrorCodes.publishFailed,
+        updateError?.message || '과제 게시 중 오류가 발생했습니다.',
+      );
+    }
+
+    return success({
+      assignmentId: updated.id,
+      status: 'published' as const,
+      message: '과제가 게시되었습니다.',
+    });
+  } catch (err) {
+    return failure(
+      500,
+      assignmentsErrorCodes.publishFailed,
+      err instanceof Error ? err.message : 'Unknown error',
+    );
+  }
+};
+
+/**
+ * 강사용: 과제 마감
+ */
+export const closeAssignment = async (
+  supabase: SupabaseClient,
+  instructorId: string,
+  assignmentId: string,
+): Promise<HandlerResult<CloseAssignmentResponse, AssignmentsServiceError>> => {
+  try {
+    const { data: assignment, error: checkError } = await supabase
+      .from('assignments')
+      .select('id, course_id, status')
+      .eq('id', assignmentId)
+      .single();
+
+    if (checkError || !assignment) {
+      return failure(
+        404,
+        assignmentsErrorCodes.assignmentNotFound,
+        '과제를 찾을 수 없습니다.',
+      );
+    }
+
+    const isOwner = await checkCourseOwnership(
+      supabase,
+      assignment.course_id,
+      instructorId,
+    );
+
+    if (!isOwner) {
+      return failure(403, assignmentsErrorCodes.notOwner, '권한이 없습니다.');
+    }
+
+    if (assignment.status !== 'published') {
+      return failure(
+        400,
+        assignmentsErrorCodes.closeFailed,
+        '게시된 과제만 마감할 수 있습니다.',
+      );
+    }
+
+    const { data: updated, error: updateError } = await supabase
+      .from('assignments')
+      .update({ status: 'closed' })
+      .eq('id', assignmentId)
+      .select('id, status')
+      .single();
+
+    if (updateError || !updated) {
+      return failure(
+        500,
+        assignmentsErrorCodes.closeFailed,
+        updateError?.message || '과제 마감 중 오류가 발생했습니다.',
+      );
+    }
+
+    return success({
+      assignmentId: updated.id,
+      status: 'closed' as const,
+      message: '과제가 마감되었습니다.',
+    });
+  } catch (err) {
+    return failure(
+      500,
+      assignmentsErrorCodes.closeFailed,
+      err instanceof Error ? err.message : 'Unknown error',
+    );
+  }
+};
+
+/**
+ * 강사용: 내 과제 목록 조회
+ */
+export const getMyAssignments = async (
+  supabase: SupabaseClient,
+  instructorId: string,
+): Promise<HandlerResult<MyAssignmentsResponse, AssignmentsServiceError>> => {
+  try {
+    const { data: courses, error: coursesError } = await supabase
+      .from('courses')
+      .select('id')
+      .eq('instructor_id', instructorId);
+
+    if (coursesError) {
+      return failure(500, assignmentsErrorCodes.invalidRequest, coursesError.message);
+    }
+
+    const courseIds = (courses || []).map((c) => c.id);
+
+    if (courseIds.length === 0) {
+      return success({
+        assignments: [],
+        total: 0,
+      });
+    }
+
+    const { data: assignmentsData, error: assignmentsError, count } = await supabase
+      .from('assignments')
+      .select(
+        `
+        id,
+        course_id,
+        title,
+        due_date,
+        weight,
+        status,
+        created_at,
+        courses!inner(title)
+      `,
+        { count: 'exact' },
+      )
+      .in('course_id', courseIds)
+      .order('created_at', { ascending: false });
+
+    if (assignmentsError) {
+      return failure(
+        500,
+        assignmentsErrorCodes.invalidRequest,
+        assignmentsError.message,
+      );
+    }
+
+    const assignments = await Promise.all(
+      (assignmentsData || []).map(async (row: any) => {
+        const { data: submissionsData } = await supabase
+          .from('submissions')
+          .select('id, status')
+          .eq('assignment_id', row.id);
+
+        const submissionsCount = submissionsData?.length || 0;
+        const gradedCount = submissionsData?.filter((s) => s.status === 'graded').length || 0;
+
+        return {
+          id: row.id,
+          courseId: row.course_id,
+          courseTitle: row.courses?.title || '',
+          title: row.title,
+          dueDate: row.due_date,
+          weight: row.weight,
+          status: row.status,
+          submissionsCount,
+          gradedCount,
+          createdAt: row.created_at,
+        };
+      }),
+    );
+
+    return success({
+      assignments,
+      total: count || 0,
+    });
+  } catch (err) {
+    return failure(
+      500,
+      assignmentsErrorCodes.invalidRequest,
+      err instanceof Error ? err.message : 'Unknown error',
+    );
+  }
+};
+
+/**
+ * 강사용: 제출물 목록 조회
+ */
+export const getAssignmentSubmissions = async (
+  supabase: SupabaseClient,
+  instructorId: string,
+  assignmentId: string,
+  filter: 'all' | 'ungraded' | 'late' | 'resubmission_required',
+): Promise<HandlerResult<AssignmentSubmissionsResponse, AssignmentsServiceError>> => {
+  try {
+    const { data: assignment, error: assignmentError } = await supabase
+      .from('assignments')
+      .select('id, course_id, title')
+      .eq('id', assignmentId)
+      .single();
+
+    if (assignmentError || !assignment) {
+      return failure(
+        404,
+        assignmentsErrorCodes.assignmentNotFound,
+        '과제를 찾을 수 없습니다.',
+      );
+    }
+
+    const isOwner = await checkCourseOwnership(
+      supabase,
+      assignment.course_id,
+      instructorId,
+    );
+
+    if (!isOwner) {
+      return failure(403, assignmentsErrorCodes.notOwner, '권한이 없습니다.');
+    }
+
+    let query = supabase
+      .from('submissions')
+      .select(
+        `
+        id,
+        learner_id,
+        submission_text,
+        submission_link,
+        submitted_at,
+        is_late,
+        score,
+        feedback,
+        status,
+        graded_at,
+        profiles!submissions_learner_id_fkey(name)
+      `,
+        { count: 'exact' },
+      )
+      .eq('assignment_id', assignmentId);
+
+    if (filter === 'ungraded') {
+      query = query.eq('status', 'submitted');
+    } else if (filter === 'late') {
+      query = query.eq('is_late', true);
+    } else if (filter === 'resubmission_required') {
+      query = query.eq('status', 'resubmission_required');
+    }
+
+    query = query.order('submitted_at', { ascending: false });
+
+    const { data, error, count } = await query;
+
+    if (error) {
+      return failure(500, assignmentsErrorCodes.invalidRequest, error.message);
+    }
+
+    const submissions: SubmissionItem[] = (data || []).map((row: any) => ({
+      id: row.id,
+      learnerId: row.learner_id,
+      learnerName: row.profiles?.name || '',
+      submissionText: row.submission_text,
+      submissionLink: row.submission_link,
+      submittedAt: row.submitted_at,
+      isLate: row.is_late,
+      score: row.score,
+      feedback: row.feedback,
+      status: row.status,
+      gradedAt: row.graded_at,
+    }));
+
+    return success({
+      assignmentId: assignment.id,
+      assignmentTitle: assignment.title,
+      submissions,
+      total: count || 0,
     });
   } catch (err) {
     return failure(

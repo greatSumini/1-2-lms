@@ -96,6 +96,94 @@ export const SubmitAssignmentResponseSchema = z.object({
   message: z.string(),
 });
 
+// Instructor용 스키마
+export const CreateAssignmentRequestSchema = z.object({
+  courseId: z.string().uuid('올바른 코스 ID를 선택해주세요.'),
+  title: z.string().min(1, '제목은 필수 항목입니다.'),
+  description: z.string().min(1, '설명은 필수 항목입니다.'),
+  dueDate: z.string(),
+  weight: z.number().min(0, '점수 비중은 0 이상이어야 합니다.').max(100, '점수 비중은 100 이하여야 합니다.'),
+  allowLate: z.boolean(),
+  allowResubmit: z.boolean(),
+});
+
+export const UpdateAssignmentRequestSchema = z.object({
+  title: z.string().min(1, '제목은 필수 항목입니다.').optional(),
+  description: z.string().min(1, '설명은 필수 항목입니다.').optional(),
+});
+
+export const PublishAssignmentResponseSchema = z.object({
+  assignmentId: z.string().uuid(),
+  status: z.literal('published'),
+  message: z.string(),
+});
+
+export const CloseAssignmentResponseSchema = z.object({
+  assignmentId: z.string().uuid(),
+  status: z.literal('closed'),
+  message: z.string(),
+});
+
+export const CreateAssignmentResponseSchema = z.object({
+  assignmentId: z.string().uuid(),
+  title: z.string(),
+  status: z.enum(['draft', 'published', 'closed']),
+  courseId: z.string().uuid(),
+  createdAt: z.string(),
+  message: z.string(),
+  weightWarning: z.string().optional(),
+});
+
+export const UpdateAssignmentResponseSchema = z.object({
+  assignmentId: z.string().uuid(),
+  title: z.string(),
+  updatedAt: z.string(),
+  message: z.string(),
+});
+
+export const MyAssignmentItemSchema = z.object({
+  id: z.string().uuid(),
+  courseId: z.string().uuid(),
+  courseTitle: z.string(),
+  title: z.string(),
+  dueDate: z.string(),
+  weight: z.number(),
+  status: z.enum(['draft', 'published', 'closed']),
+  submissionsCount: z.number().int(),
+  gradedCount: z.number().int(),
+  createdAt: z.string(),
+});
+
+export const MyAssignmentsResponseSchema = z.object({
+  assignments: z.array(MyAssignmentItemSchema),
+  total: z.number().int(),
+});
+
+export const SubmissionItemSchema = z.object({
+  id: z.string().uuid(),
+  learnerId: z.string().uuid(),
+  learnerName: z.string(),
+  submissionText: z.string(),
+  submissionLink: z.string().nullable(),
+  submittedAt: z.string(),
+  isLate: z.boolean(),
+  score: z.number().nullable(),
+  feedback: z.string().nullable(),
+  status: z.enum(['submitted', 'graded', 'resubmission_required']),
+  gradedAt: z.string().nullable(),
+});
+
+export const SubmissionsQuerySchema = z.object({
+  filter: z.enum(['all', 'ungraded', 'late', 'resubmission_required']).optional().default('all'),
+});
+
+export const AssignmentSubmissionsResponseSchema = z.object({
+  assignmentId: z.string().uuid(),
+  assignmentTitle: z.string(),
+  submissions: z.array(SubmissionItemSchema),
+  total: z.number().int(),
+});
+
 // TypeScript 타입 추출
 export type AssignmentRow = z.infer<typeof AssignmentRowSchema>;
 export type SubmissionRow = z.infer<typeof SubmissionRowSchema>;
@@ -105,3 +193,15 @@ export type AssignmentDetailResponse = z.infer<typeof AssignmentDetailResponseSc
 export type SubmitAssignmentRequest = z.infer<typeof SubmitAssignmentRequestSchema>;
 export type ResubmitAssignmentRequest = z.infer<typeof ResubmitAssignmentRequestSchema>;
 export type SubmitAssignmentResponse = z.infer<typeof SubmitAssignmentResponseSchema>;
+
+export type CreateAssignmentRequest = z.infer<typeof CreateAssignmentRequestSchema>;
+export type UpdateAssignmentRequest = z.infer<typeof UpdateAssignmentRequestSchema>;
+export type PublishAssignmentResponse = z.infer<typeof PublishAssignmentResponseSchema>;
+export type CloseAssignmentResponse = z.infer<typeof CloseAssignmentResponseSchema>;
+export type CreateAssignmentResponse = z.infer<typeof CreateAssignmentResponseSchema>;
+export type UpdateAssignmentResponse = z.infer<typeof UpdateAssignmentResponseSchema>;
+export type MyAssignmentItem = z.infer<typeof MyAssignmentItemSchema>;
+export type MyAssignmentsResponse = z.infer<typeof MyAssignmentsResponseSchema>;
+export type SubmissionItem = z.infer<typeof SubmissionItemSchema>;
+export type SubmissionsQuery = z.infer<typeof SubmissionsQuerySchema>;
+export type AssignmentSubmissionsResponse = z.infer<typeof AssignmentSubmissionsResponseSchema>;
