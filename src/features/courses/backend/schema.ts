@@ -174,6 +174,27 @@ export const MyCoursesResponseSchema = z.object({
   total: z.number().int(),
 });
 
+// Instructor 전용 코스 상세 응답 스키마
+export const InstructorCourseDetailResponseSchema = z.object({
+  id: z.string().uuid(),
+  title: z.string(),
+  description: z.string(),
+  curriculum: z.string().nullable(),
+  status: z.enum(['draft', 'published', 'archived']),
+  enrollmentsCount: z.number().int(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+  category: z.object({
+    id: z.string().uuid(),
+    name: z.string(),
+  }),
+  difficulty: z.object({
+    id: z.string().uuid(),
+    name: z.string(),
+    level: z.number().int(),
+  }),
+});
+
 // TypeScript 타입 추출
 export type CreateCourseRequest = z.infer<typeof CreateCourseRequestSchema>;
 export type UpdateCourseRequest = z.infer<typeof UpdateCourseRequestSchema>;
@@ -187,3 +208,6 @@ export type UpdateCourseStatusResponse = z.infer<
 >;
 export type MyCourseItem = z.infer<typeof MyCourseItemSchema>;
 export type MyCoursesResponse = z.infer<typeof MyCoursesResponseSchema>;
+export type InstructorCourseDetailResponse = z.infer<
+  typeof InstructorCourseDetailResponseSchema
+>;

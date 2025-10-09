@@ -10,6 +10,7 @@ import { registerGradesRoutes } from '@/features/grades/backend/route';
 import { registerReportsRoutes } from '@/features/reports/backend/route';
 import { registerMetadataRoutes } from '@/features/metadata/backend/route';
 import { registerExampleRoutes } from '@/features/example/backend/route';
+import { registerProfileRoutes } from '@/features/profile/backend/route';
 import type { AppEnv } from '@/backend/hono/context';
 
 let singletonApp: Hono<AppEnv> | null = null;
@@ -26,6 +27,7 @@ export const createHonoApp = () => {
   app.use('*', withSupabase());
 
   registerAuthRoutes(app);
+  registerProfileRoutes(app);
   registerCoursesRoutes(app);
   registerDashboardRoutes(app);
   registerAssignmentsRoutes(app);

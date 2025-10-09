@@ -1,7 +1,7 @@
 'use client';
 
 import { use } from 'react';
-import { useCourseDetail } from '@/features/courses/hooks/useCourseDetail';
+import { useInstructorCourseDetail } from '@/features/courses/hooks/useInstructorCourseDetail';
 import { CourseForm } from '@/features/courses/components/course-form';
 import { CourseActions } from '@/features/courses/components/course-actions';
 import { CourseStatusBadge } from '@/features/courses/components/course-status-badge';
@@ -13,18 +13,18 @@ interface EditCoursePageProps {
 
 export default function EditCoursePage({ params }: EditCoursePageProps) {
   const { courseId } = use(params);
-  const { data: course, isLoading, error } = useCourseDetail(courseId);
+  const { data: course, isLoading, error } = useInstructorCourseDetail(courseId);
 
   // TODO: 실제로는 카테고리/난이도 데이터를 fetch해야 함
   const mockCategories = [
-    { id: '1', name: '프로그래밍' },
-    { id: '2', name: '디자인' },
+    { id: '550e8400-e29b-41d4-a716-446655440001', name: '프로그래밍' },
+    { id: '550e8400-e29b-41d4-a716-446655440002', name: '디자인' },
   ];
 
   const mockDifficulties = [
-    { id: '1', name: '초급', level: 1 },
-    { id: '2', name: '중급', level: 2 },
-    { id: '3', name: '고급', level: 3 },
+    { id: '660e8400-e29b-41d4-a716-446655440001', name: '초급', level: 1 },
+    { id: '660e8400-e29b-41d4-a716-446655440002', name: '중급', level: 2 },
+    { id: '660e8400-e29b-41d4-a716-446655440003', name: '고급', level: 3 },
   ];
 
   if (isLoading) {

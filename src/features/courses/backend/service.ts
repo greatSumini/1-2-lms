@@ -15,6 +15,7 @@ import type {
   UpdateCourseStatusResponse,
   MyCourseItem,
   MyCoursesResponse,
+  InstructorCourseDetailResponse,
 } from './schema';
 
 type CourseRowJoined = {
@@ -824,6 +825,68 @@ export const getMyCourses = async (
       courses,
       total: count || 0,
     });
+  } catch (err) {
+    return failure(
+      500,
+      coursesErrorCodes.invalidRequest,
+      err instanceof Error ? err.message : 'Unknown error',
+    );
+  }
+};
+
+export const getInstructorCourseDetail = async (
+  supabase: SupabaseClient,
+  instructorId: string,
+  courseId: string,
+): Promise<HandlerResult<InstructorCourseDetailResponse, CoursesServiceError>> => {
+  try {
+    const { data, error } = await supabase
+      .from('courses')
+      .select(
+        `
+        id,
+        title,
+        description,
+        curriculum,
+        status,
+        enrollments_count,
+        created_at,
+        updated_at,
+        category_id,
+        categories(name),
+        difficulty_id,
+        difficulty_levels(name, level)
+      `,
+      )
+      .eq('id', courseId)
+      .eq('instructor_id', instructorId)
+      .single();
+
+    if (error || !data) {
+      return failure(404, coursesErrorCodes.courseNotFound, '코스를 찾을 수 없습니다.');
+    }
+
+    const course: InstructorCourseDetailResponse = {
+      id: data.id,
+      title: data.title,
+      description: data.description,
+      curriculum: data.curriculum,
+      status: data.status as 'draft' | 'published' | 'archived',
+      enrollmentsCount: data.enrollments_count,
+      createdAt: data.created_at,
+      updatedAt: data.updated_at,
+      category: {
+        id: data.category_id,
+        name: (data.categories as any)?.name || '',
+      },
+      difficulty: {
+        id: data.difficulty_id,
+        name: (data.difficulty_levels as any)?.name || '',
+        level: (data.difficulty_levels as any)?.level || 0,
+      },
+    };
+
+    return success(course);
   } catch (err) {
     return failure(
       500,

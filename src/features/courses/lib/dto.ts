@@ -19,6 +19,7 @@ export {
   UpdateCourseStatusResponseSchema,
   MyCourseItemSchema,
   MyCoursesResponseSchema,
+  InstructorCourseDetailResponseSchema,
   type CreateCourseRequest,
   type UpdateCourseRequest,
   type UpdateCourseStatusRequest,
@@ -27,4 +28,5 @@ export {
   type UpdateCourseStatusResponse,
   type MyCourseItem,
   type MyCoursesResponse,
+  type InstructorCourseDetailResponse,
 } from '@/features/courses/backend/schema';
