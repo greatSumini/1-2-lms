@@ -13,8 +13,14 @@ export const registerDashboardRoutes = (app: Hono<AppEnv>) => {
     const logger = getLogger(c);
     logger.info('Get learner dashboard request received at /api/dashboard/learner');
 
+    // --- 디버깅 로그 추가 ---
     const userId = c.req.header('x-user-id');
+    logger.info('[Dashboard Route] x-user-id header:', userId || 'NOT FOUND');
+    logger.info('[Dashboard Route] All headers:', Object.fromEntries(c.req.raw.headers.entries()));
+    // -----------------------
+
     if (!userId) {
+      logger.error('[Dashboard Route] Permission denied - x-user-id header missing');
       return respond(
         c,
         failure(401, dashboardErrorCodes.permissionDenied, '인증이 필요합니다.'),

@@ -1,4 +1,5 @@
 import axios, { isAxiosError } from "axios";
+import { createClient } from "@/lib/supabase/client";
 
 const apiClient = axios.create({
   baseURL: process.env.NEXT_PUBLIC_API_BASE_URL ?? "",
@@ -6,6 +7,25 @@ const apiClient = axios.create({
     "Content-Type": "application/json",
   },
 });
+
+// Authorization 헤더 자동 추가 인터셉터
+apiClient.interceptors.request.use(
+  async (config) => {
+    const supabase = createClient();
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+
+    if (session?.access_token) {
+      config.headers.Authorization = `Bearer ${session.access_token}`;
+    }
+
+    return config;
+  },
+  (error) => {
+    return Promise.reject(error);
+  }
+);
 
 type ErrorPayload = {
   error?: {

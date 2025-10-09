@@ -266,11 +266,33 @@ export const enrollCourse = async (
       );
     }
 
+    // enrollments_count 업데이트: 조회 → 계산 → 업데이트 패턴 적용
+    type CountRow = { enrollments_count: number | null };
+    const {
+      data: beforeCountRow,
+      error: beforeCountError,
+    } = await supabase
+      .from('courses')
+      .select('enrollments_count')
+      .eq('id', courseId)
+      .single();
+
+    if (beforeCountError || !beforeCountRow) {
+      return failure(
+        500,
+        coursesErrorCodes.enrollmentFailed,
+        beforeCountError?.message ?? '카운터 조회에 실패했습니다.',
+      );
+    }
+
+    const current = (
+      (beforeCountRow as unknown as CountRow).enrollments_count ?? 0
+    ) as number;
+    const next = current + 1;
+
     const { error: updateError } = await supabase
       .from('courses')
-      .update({
-        enrollments_count: supabase.rpc('increment', { x: 1 }) as any,
-      })
+      .update({ enrollments_count: next })
       .eq('id', courseId);
 
     if (updateError) {
@@ -343,11 +365,33 @@ export const unenrollCourse = async (
       );
     }
 
+    // enrollments_count 감소: 조회 → 계산 → 업데이트 패턴 적용
+    type CountRow = { enrollments_count: number | null };
+    const {
+      data: beforeCountRow,
+      error: beforeCountError,
+    } = await supabase
+      .from('courses')
+      .select('enrollments_count')
+      .eq('id', courseId)
+      .single();
+
+    if (beforeCountError || !beforeCountRow) {
+      return failure(
+        500,
+        coursesErrorCodes.unenrollmentFailed,
+        beforeCountError?.message ?? '카운터 조회에 실패했습니다.',
+      );
+    }
+
+    const current = (
+      (beforeCountRow as unknown as CountRow).enrollments_count ?? 0
+    ) as number;
+    const next = Math.max(0, current - 1);
+
     const { error: decrementError } = await supabase
       .from('courses')
-      .update({
-        enrollments_count: supabase.rpc('decrement', { x: 1 }) as any,
-      })
+      .update({ enrollments_count: next })
       .eq('id', courseId);
 
     if (decrementError) {
