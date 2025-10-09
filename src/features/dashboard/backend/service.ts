@@ -7,6 +7,9 @@ import type {
   CourseProgress,
   DueAssignment,
   RecentFeedback,
+  InstructorDashboardResponse,
+  MyCourseItem,
+  RecentSubmissionItem,
 } from './schema';
 
 const HOURS_FOR_DUE_FILTER = 72;
@@ -182,6 +185,144 @@ export const getLearnerDashboard = async (
       courses,
       dueAssignments,
       recentFeedback,
+    });
+  } catch (err) {
+    return failure(
+      500,
+      dashboardErrorCodes.fetchError,
+      err instanceof Error ? err.message : 'Unknown error',
+    );
+  }
+};
+
+const MAX_RECENT_SUBMISSIONS = 10;
+
+export const getInstructorDashboard = async (
+  supabase: SupabaseClient,
+  instructorId: string,
+): Promise<HandlerResult<InstructorDashboardResponse, DashboardServiceError>> => {
+  try {
+    const { data: courses, error: coursesError } = await supabase
+      .from('courses')
+      .select('id, title, status, enrollments_count, created_at')
+      .eq('instructor_id', instructorId)
+      .order('created_at', { ascending: false });
+
+    if (coursesError) {
+      return failure(
+        500,
+        dashboardErrorCodes.fetchError,
+        `코스 목록을 가져오는 중 오류가 발생했습니다: ${coursesError.message}`,
+      );
+    }
+
+    if (!courses || courses.length === 0) {
+      return success({
+        courses: [],
+        pendingGradingCount: 0,
+        recentSubmissions: [],
+      });
+    }
+
+    const courseIds = courses.map((c: any) => c.id);
+
+    const { data: assignmentsData, error: assignmentsError } = await supabase
+      .from('assignments')
+      .select('id')
+      .in('course_id', courseIds);
+
+    if (assignmentsError) {
+      return failure(
+        500,
+        dashboardErrorCodes.fetchError,
+        `과제 목록을 가져오는 중 오류가 발생했습니다: ${assignmentsError.message}`,
+      );
+    }
+
+    const assignmentIds = (assignmentsData || []).map((a: any) => a.id);
+
+    let pendingGradingCount = 0;
+    if (assignmentIds.length > 0) {
+      const { data: pendingSubmissions, error: pendingError } = await supabase
+        .from('submissions')
+        .select('id')
+        .eq('status', 'submitted')
+        .in('assignment_id', assignmentIds);
+
+      if (pendingError) {
+        return failure(
+          500,
+          dashboardErrorCodes.fetchError,
+          `채점 대기 수를 계산하는 중 오류가 발생했습니다: ${pendingError.message}`,
+        );
+      }
+
+      pendingGradingCount = pendingSubmissions?.length || 0;
+    }
+
+    let recentSubmissionsData: any[] = [];
+    if (assignmentIds.length > 0) {
+      const { data, error: submissionsError } = await supabase
+        .from('submissions')
+        .select(
+          `
+          id,
+          assignment_id,
+          learner_id,
+          status,
+          submitted_at,
+          is_late,
+          assignments!inner(id, title, course_id),
+          profiles!inner(id, name)
+        `,
+        )
+        .in('assignment_id', assignmentIds)
+        .order('submitted_at', { ascending: false })
+        .limit(MAX_RECENT_SUBMISSIONS);
+
+      if (submissionsError) {
+        return failure(
+          500,
+          dashboardErrorCodes.fetchError,
+          `최근 제출물을 가져오는 중 오류가 발생했습니다: ${submissionsError.message}`,
+        );
+      }
+
+      recentSubmissionsData = data || [];
+    }
+
+    const myCourses: MyCourseItem[] = courses.map((c: any) => ({
+      courseId: c.id,
+      courseTitle: c.title,
+      status: c.status,
+      enrollmentsCount: c.enrollments_count || 0,
+      createdAt: c.created_at,
+    }));
+
+    const recentSubmissions: RecentSubmissionItem[] = recentSubmissionsData.map(
+      (s: any) => {
+        const assignment = s.assignments;
+        const profile = s.profiles;
+        const course = courses.find((c: any) => c.id === assignment.course_id);
+
+        return {
+          submissionId: s.id,
+          assignmentId: assignment.id,
+          assignmentTitle: assignment.title,
+          courseId: assignment.course_id,
+          courseTitle: course?.title || '',
+          learnerName: profile?.name || 'Unknown',
+          status: s.status,
+          submittedAt: s.submitted_at,
+          isLate: s.is_late,
+        };
+      },
+    );
+
+    return success({
+      courses: myCourses,
+      pendingGradingCount,
+      recentSubmissions,
     });
   } catch (err) {
     return failure(

@@ -86,3 +86,38 @@ export type RecentFeedback = z.infer<typeof RecentFeedbackSchema>;
 export type LearnerDashboardResponse = z.infer<
   typeof LearnerDashboardResponseSchema
 >;
+
+// Instructor: 내 코스 아이템
+export const MyCourseItemSchema = z.object({
+  courseId: z.string().uuid(),
+  courseTitle: z.string(),
+  status: z.enum(['draft', 'published', 'archived']),
+  enrollmentsCount: z.number().int().min(0),
+  createdAt: z.string(),
+});
+
+// Instructor: 최근 제출물 아이템
+export const RecentSubmissionItemSchema = z.object({
+  submissionId: z.string().uuid(),
+  assignmentId: z.string().uuid(),
+  assignmentTitle: z.string(),
+  courseId: z.string().uuid(),
+  courseTitle: z.string(),
+  learnerName: z.string(),
+  status: z.enum(['submitted', 'graded', 'resubmission_required']),
+  submittedAt: z.string(),
+  isLate: z.boolean(),
+});
+
+// Instructor 대시보드 응답 스키마
+export const InstructorDashboardResponseSchema = z.object({
+  courses: z.array(MyCourseItemSchema),
+  pendingGradingCount: z.number().int().min(0),
+  recentSubmissions: z.array(RecentSubmissionItemSchema),
+});
+
+export type MyCourseItem = z.infer<typeof MyCourseItemSchema>;
+export type RecentSubmissionItem = z.infer<typeof RecentSubmissionItemSchema>;
+export type InstructorDashboardResponse = z.infer<
+  typeof InstructorDashboardResponseSchema
+>;

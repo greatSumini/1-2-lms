@@ -9,7 +9,7 @@ interface GradesSummaryProps {
   summary: GradesSummary;
 }
 
-export const GradesSummary = ({ summary }: GradesSummaryProps) => {
+export function GradesSummary({ summary }: GradesSummaryProps) {
   const completionRate = calculateCompletionRate(
     summary.totalAssignments,
     summary.gradedAssignments,
@@ -58,4 +58,4 @@ export const GradesSummary = ({ summary }: GradesSummaryProps) => {
       </CardContent>
     </Card>
   );
-};
+}
