@@ -1,0 +1,85 @@
+import { z } from 'zod';
+
+// DB 매핑용 스키마
+export const AssignmentRowSchema = z.object({
+  id: z.string().uuid(),
+  course_id: z.string().uuid(),
+  title: z.string(),
+  description: z.string(),
+  due_date: z.string(),
+  weight: z.number(),
+  allow_late: z.boolean(),
+  allow_resubmit: z.boolean(),
+  status: z.enum(['draft', 'published', 'closed']),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+
+export const SubmissionRowSchema = z.object({
+  id: z.string().uuid(),
+  assignment_id: z.string().uuid(),
+  learner_id: z.string().uuid(),
+  submission_text: z.string(),
+  submission_link: z.string().nullable(),
+  submission_file_url: z.string().nullable(),
+  is_late: z.boolean(),
+  score: z.number().nullable(),
+  feedback: z.string().nullable(),
+  status: z.enum(['submitted', 'graded', 'resubmission_required']),
+  submitted_at: z.string(),
+  graded_at: z.string().nullable(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+
+// API 응답용 스키마
+export const AssignmentItemSchema = z.object({
+  id: z.string().uuid(),
+  title: z.string(),
+  dueDate: z.string(),
+  weight: z.number(),
+  status: z.enum(['published', 'closed']),
+  submissionStatus: z.enum(['not_submitted', 'submitted', 'graded', 'resubmission_required']),
+  submittedAt: z.string().nullable(),
+  isLate: z.boolean().nullable(),
+  score: z.number().nullable(),
+});
+
+export const AssignmentListResponseSchema = z.object({
+  assignments: z.array(AssignmentItemSchema),
+  courseId: z.string().uuid(),
+  courseTitle: z.string(),
+});
+
+export const AssignmentDetailResponseSchema = z.object({
+  id: z.string().uuid(),
+  courseId: z.string().uuid(),
+  courseTitle: z.string(),
+  title: z.string(),
+  description: z.string(),
+  dueDate: z.string(),
+  weight: z.number(),
+  allowLate: z.boolean(),
+  allowResubmit: z.boolean(),
+  status: z.enum(['published', 'closed']),
+  createdAt: z.string(),
+  submission: z.object({
+    id: z.string().uuid(),
+    submissionText: z.string(),
+    submissionLink: z.string().nullable(),
+    submittedAt: z.string(),
+    isLate: z.boolean(),
+    score: z.number().nullable(),
+    feedback: z.string().nullable(),
+    status: z.enum(['submitted', 'graded', 'resubmission_required']),
+    gradedAt: z.string().nullable(),
+  }).nullable(),
+  canSubmit: z.boolean(),
+});
+
+// TypeScript 타입 추출
+export type AssignmentRow = z.infer<typeof AssignmentRowSchema>;
+export type SubmissionRow = z.infer<typeof SubmissionRowSchema>;
+export type AssignmentItem = z.infer<typeof AssignmentItemSchema>;
+export type AssignmentListResponse = z.infer<typeof AssignmentListResponseSchema>;
+export type AssignmentDetailResponse = z.infer<typeof AssignmentDetailResponseSchema>;
