@@ -9,4 +9,22 @@ export {
   type CourseDetailResponse,
   type EnrollResponse,
   type EnrollmentStatusResponse,
+
+  // Instructor DTO
+  CreateCourseRequestSchema,
+  UpdateCourseRequestSchema,
+  UpdateCourseStatusRequestSchema,
+  CreateCourseResponseSchema,
+  UpdateCourseResponseSchema,
+  UpdateCourseStatusResponseSchema,
+  MyCourseItemSchema,
+  MyCoursesResponseSchema,
+  type CreateCourseRequest,
+  type UpdateCourseRequest,
+  type UpdateCourseStatusRequest,
+  type CreateCourseResponse,
+  type UpdateCourseResponse,
+  type UpdateCourseStatusResponse,
+  type MyCourseItem,
+  type MyCoursesResponse,
 } from '@/features/courses/backend/schema';

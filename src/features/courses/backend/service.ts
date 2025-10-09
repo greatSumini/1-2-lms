@@ -8,6 +8,13 @@ import type {
   CourseDetailResponse,
   EnrollResponse,
   EnrollmentStatusResponse,
+  CreateCourseRequest,
+  CreateCourseResponse,
+  UpdateCourseRequest,
+  UpdateCourseResponse,
+  UpdateCourseStatusResponse,
+  MyCourseItem,
+  MyCoursesResponse,
 } from './schema';
 
 type CourseRowJoined = {
@@ -441,6 +448,381 @@ export const getEnrollmentStatus = async (
       enrolled: !data.cancelled_at,
       enrolledAt: data.enrolled_at,
       cancelledAt: data.cancelled_at,
+    });
+  } catch (err) {
+    return failure(
+      500,
+      coursesErrorCodes.invalidRequest,
+      err instanceof Error ? err.message : 'Unknown error',
+    );
+  }
+};
+
+// Instructor 코스 관리 Service
+
+export const createCourse = async (
+  supabase: SupabaseClient,
+  instructorId: string,
+  data: CreateCourseRequest,
+): Promise<HandlerResult<CreateCourseResponse, CoursesServiceError>> => {
+  try {
+    // 1. 카테고리 활성 상태 확인
+    const { data: category, error: categoryError } = await supabase
+      .from('categories')
+      .select('id, is_active')
+      .eq('id', data.categoryId)
+      .single();
+
+    if (categoryError || !category) {
+      return failure(
+        404,
+        coursesErrorCodes.categoryNotFound,
+        '선택한 카테고리를 찾을 수 없습니다.',
+      );
+    }
+
+    if (!category.is_active) {
+      return failure(
+        400,
+        coursesErrorCodes.categoryInactive,
+        '선택한 카테고리는 더 이상 사용할 수 없습니다.',
+      );
+    }
+
+    // 2. 난이도 활성 상태 확인
+    const { data: difficulty, error: difficultyError } = await supabase
+      .from('difficulty_levels')
+      .select('id, is_active')
+      .eq('id', data.difficultyId)
+      .single();
+
+    if (difficultyError || !difficulty) {
+      return failure(
+        404,
+        coursesErrorCodes.difficultyNotFound,
+        '선택한 난이도를 찾을 수 없습니다.',
+      );
+    }
+
+    if (!difficulty.is_active) {
+      return failure(
+        400,
+        coursesErrorCodes.difficultyInactive,
+        '선택한 난이도는 더 이상 사용할 수 없습니다.',
+      );
+    }
+
+    // 3. 코스 생성
+    const { data: course, error: createError } = await supabase
+      .from('courses')
+      .insert({
+        instructor_id: instructorId,
+        category_id: data.categoryId,
+        difficulty_id: data.difficultyId,
+        title: data.title,
+        description: data.description,
+        curriculum: data.curriculum || null,
+        status: 'draft',
+        enrollments_count: 0,
+      })
+      .select('id, title, status, created_at')
+      .single();
+
+    if (createError || !course) {
+      return failure(
+        500,
+        coursesErrorCodes.createFailed,
+        createError?.message || '코스 생성 중 오류가 발생했습니다.',
+      );
+    }
+
+    return success(
+      {
+        courseId: course.id,
+        title: course.title,
+        status: course.status as 'draft' | 'published' | 'archived',
+        createdAt: course.created_at,
+        message: '코스가 성공적으로 생성되었습니다.',
+      },
+      201,
+    );
+  } catch (err) {
+    return failure(
+      500,
+      coursesErrorCodes.createFailed,
+      err instanceof Error ? err.message : 'Unknown error',
+    );
+  }
+};
+
+export const updateCourse = async (
+  supabase: SupabaseClient,
+  instructorId: string,
+  courseId: string,
+  data: UpdateCourseRequest,
+): Promise<HandlerResult<UpdateCourseResponse, CoursesServiceError>> => {
+  try {
+    // 1. 코스 소유자 확인
+    const { data: course, error: checkError } = await supabase
+      .from('courses')
+      .select('id, instructor_id, title')
+      .eq('id', courseId)
+      .single();
+
+    if (checkError || !course) {
+      return failure(404, coursesErrorCodes.courseNotFound, '코스를 찾을 수 없습니다.');
+    }
+
+    if (course.instructor_id !== instructorId) {
+      return failure(403, coursesErrorCodes.notOwner, '권한이 없습니다.');
+    }
+
+    // 2. 카테고리 변경 시 활성 상태 확인
+    if (data.categoryId) {
+      const { data: category, error: categoryError } = await supabase
+        .from('categories')
+        .select('id, is_active')
+        .eq('id', data.categoryId)
+        .single();
+
+      if (categoryError || !category) {
+        return failure(
+          404,
+          coursesErrorCodes.categoryNotFound,
+          '선택한 카테고리를 찾을 수 없습니다.',
+        );
+      }
+
+      if (!category.is_active) {
+        return failure(
+          400,
+          coursesErrorCodes.categoryInactive,
+          '선택한 카테고리는 더 이상 사용할 수 없습니다.',
+        );
+      }
+    }
+
+    // 3. 난이도 변경 시 활성 상태 확인
+    if (data.difficultyId) {
+      const { data: difficulty, error: difficultyError } = await supabase
+        .from('difficulty_levels')
+        .select('id, is_active')
+        .eq('id', data.difficultyId)
+        .single();
+
+      if (difficultyError || !difficulty) {
+        return failure(
+          404,
+          coursesErrorCodes.difficultyNotFound,
+          '선택한 난이도를 찾을 수 없습니다.',
+        );
+      }
+
+      if (!difficulty.is_active) {
+        return failure(
+          400,
+          coursesErrorCodes.difficultyInactive,
+          '선택한 난이도는 더 이상 사용할 수 없습니다.',
+        );
+      }
+    }
+
+    // 4. 코스 업데이트
+    const updateData: Record<string, unknown> = {};
+    if (data.title !== undefined) updateData.title = data.title;
+    if (data.description !== undefined) updateData.description = data.description;
+    if (data.categoryId !== undefined) updateData.category_id = data.categoryId;
+    if (data.difficultyId !== undefined) updateData.difficulty_id = data.difficultyId;
+    if (data.curriculum !== undefined) updateData.curriculum = data.curriculum;
+
+    const { data: updated, error: updateError } = await supabase
+      .from('courses')
+      .update(updateData)
+      .eq('id', courseId)
+      .select('id, title, updated_at')
+      .single();
+
+    if (updateError || !updated) {
+      return failure(
+        500,
+        coursesErrorCodes.updateFailed,
+        updateError?.message || '코스 수정 중 오류가 발생했습니다.',
+      );
+    }
+
+    return success({
+      courseId: updated.id,
+      title: updated.title,
+      updatedAt: updated.updated_at,
+      message: '코스가 성공적으로 수정되었습니다.',
+    });
+  } catch (err) {
+    return failure(
+      500,
+      coursesErrorCodes.updateFailed,
+      err instanceof Error ? err.message : 'Unknown error',
+    );
+  }
+};
+
+export const updateCourseStatus = async (
+  supabase: SupabaseClient,
+  instructorId: string,
+  courseId: string,
+  newStatus: 'draft' | 'published' | 'archived',
+): Promise<HandlerResult<UpdateCourseStatusResponse, CoursesServiceError>> => {
+  try {
+    // 1. 코스 소유자 및 현재 상태 확인
+    const { data: course, error: checkError } = await supabase
+      .from('courses')
+      .select('id, instructor_id, status')
+      .eq('id', courseId)
+      .single();
+
+    if (checkError || !course) {
+      return failure(404, coursesErrorCodes.courseNotFound, '코스를 찾을 수 없습니다.');
+    }
+
+    if (course.instructor_id !== instructorId) {
+      return failure(403, coursesErrorCodes.notOwner, '권한이 없습니다.');
+    }
+
+    // 2. 상태 전환 가능 여부 확인
+    if (course.status === 'archived') {
+      return failure(
+        400,
+        coursesErrorCodes.cannotReactivate,
+        '보관된 코스는 다시 활성화할 수 없습니다. 새 코스를 생성해주세요.',
+      );
+    }
+
+    // 3. published → archived 전환 시 과제 일괄 마감
+    let archivedAssignmentsCount = 0;
+    if (course.status === 'published' && newStatus === 'archived') {
+      // 3-1. 코스의 published 상태 과제 조회
+      const { data: publishedAssignments, error: assignmentsError } = await supabase
+        .from('assignments')
+        .select('id')
+        .eq('course_id', courseId)
+        .eq('status', 'published');
+
+      if (assignmentsError) {
+        return failure(
+          500,
+          coursesErrorCodes.assignmentsUpdateFailed,
+          assignmentsError.message,
+        );
+      }
+
+      archivedAssignmentsCount = publishedAssignments?.length || 0;
+
+      // 3-2. 과제들 상태 일괄 변경 (published → closed)
+      if (archivedAssignmentsCount > 0) {
+        const { error: closeError } = await supabase
+          .from('assignments')
+          .update({ status: 'closed' })
+          .eq('course_id', courseId)
+          .eq('status', 'published');
+
+        if (closeError) {
+          return failure(
+            500,
+            coursesErrorCodes.assignmentsUpdateFailed,
+            closeError.message,
+          );
+        }
+      }
+    }
+
+    // 4. 코스 상태 업데이트
+    const { data: updated, error: updateError } = await supabase
+      .from('courses')
+      .update({ status: newStatus })
+      .eq('id', courseId)
+      .select('id, status')
+      .single();
+
+    if (updateError || !updated) {
+      return failure(
+        500,
+        coursesErrorCodes.statusUpdateFailed,
+        updateError?.message || '코스 상태 변경 중 오류가 발생했습니다.',
+      );
+    }
+
+    const messages = {
+      draft: '코스가 초안 상태로 변경되었습니다.',
+      published: '코스가 게시되었습니다.',
+      archived: `코스가 보관되었습니다.${archivedAssignmentsCount > 0 ? ` ${archivedAssignmentsCount}개의 과제가 마감되었습니다.` : ''}`,
+    };
+
+    return success({
+      courseId: updated.id,
+      status: updated.status as 'draft' | 'published' | 'archived',
+      archivedAssignmentsCount: newStatus === 'archived' ? archivedAssignmentsCount : undefined,
+      message: messages[newStatus],
+    });
+  } catch (err) {
+    return failure(
+      500,
+      coursesErrorCodes.statusUpdateFailed,
+      err instanceof Error ? err.message : 'Unknown error',
+    );
+  }
+};
+
+export const getMyCourses = async (
+  supabase: SupabaseClient,
+  instructorId: string,
+): Promise<HandlerResult<MyCoursesResponse, CoursesServiceError>> => {
+  try {
+    const { data, error, count } = await supabase
+      .from('courses')
+      .select(
+        `
+        id,
+        title,
+        description,
+        status,
+        enrollments_count,
+        created_at,
+        updated_at,
+        category_id,
+        categories(name),
+        difficulty_id,
+        difficulty_levels(name, level)
+      `,
+        { count: 'exact' },
+      )
+      .eq('instructor_id', instructorId)
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      return failure(500, coursesErrorCodes.invalidRequest, error.message);
+    }
+
+    const courses: MyCourseItem[] = (data || []).map((row: any) => ({
+      id: row.id,
+      title: row.title,
+      description: row.description,
+      status: row.status,
+      enrollmentsCount: row.enrollments_count,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+      category: {
+        id: row.category_id,
+        name: row.categories?.name || '',
+      },
+      difficulty: {
+        id: row.difficulty_id,
+        name: row.difficulty_levels?.name || '',
+        level: row.difficulty_levels?.level || 0,
+      },
+    }));
+
+    return success({
+      courses,
+      total: count || 0,
     });
   } catch (err) {
     return failure(

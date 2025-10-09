@@ -5,13 +5,22 @@ import {
   getSupabase,
   type AppEnv,
 } from '@/backend/hono/context';
-import { CourseListQuerySchema } from './schema';
+import {
+  CourseListQuerySchema,
+  CreateCourseRequestSchema,
+  UpdateCourseRequestSchema,
+  UpdateCourseStatusRequestSchema,
+} from './schema';
 import {
   getCourses,
   getCourseDetail,
   enrollCourse,
   unenrollCourse,
   getEnrollmentStatus,
+  createCourse,
+  updateCourse,
+  updateCourseStatus,
+  getMyCourses,
 } from './service';
 import { coursesErrorCodes } from './error';
 
@@ -105,6 +114,134 @@ export const registerCoursesRoutes = (app: Hono<AppEnv>) => {
 
     const supabase = getSupabase(c);
     const result = await getEnrollmentStatus(supabase, userId, courseId);
+
+    return respond(c, result);
+  });
+
+  // Instructor: 코스 생성
+  app.post('/api/instructor/courses', async (c) => {
+    const logger = getLogger(c);
+    logger.info('Create course request received');
+
+    const userId = c.req.header('x-user-id');
+    if (!userId) {
+      return respond(
+        c,
+        failure(401, coursesErrorCodes.unauthorized, '인증이 필요합니다.'),
+      );
+    }
+
+    const body = await c.req.json();
+    const parsed = CreateCourseRequestSchema.safeParse(body);
+
+    if (!parsed.success) {
+      return respond(
+        c,
+        failure(
+          400,
+          coursesErrorCodes.invalidRequest,
+          '요청 데이터가 올바르지 않습니다.',
+          parsed.error.format(),
+        ),
+      );
+    }
+
+    const supabase = getSupabase(c);
+    const result = await createCourse(supabase, userId, parsed.data);
+
+    return respond(c, result);
+  });
+
+  // Instructor: 내 코스 목록 조회
+  app.get('/api/instructor/courses', async (c) => {
+    const logger = getLogger(c);
+    logger.info('Get my courses request received');
+
+    const userId = c.req.header('x-user-id');
+    if (!userId) {
+      return respond(
+        c,
+        failure(401, coursesErrorCodes.unauthorized, '인증이 필요합니다.'),
+      );
+    }
+
+    const supabase = getSupabase(c);
+    const result = await getMyCourses(supabase, userId);
+
+    return respond(c, result);
+  });
+
+  // Instructor: 코스 수정
+  app.patch('/api/instructor/courses/:id', async (c) => {
+    const logger = getLogger(c);
+    const courseId = c.req.param('id');
+    logger.info(`Update course request received for ${courseId}`);
+
+    const userId = c.req.header('x-user-id');
+    if (!userId) {
+      return respond(
+        c,
+        failure(401, coursesErrorCodes.unauthorized, '인증이 필요합니다.'),
+      );
+    }
+
+    const body = await c.req.json();
+    const parsed = UpdateCourseRequestSchema.safeParse(body);
+
+    if (!parsed.success) {
+      return respond(
+        c,
+        failure(
+          400,
+          coursesErrorCodes.invalidRequest,
+          '요청 데이터가 올바르지 않습니다.',
+          parsed.error.format(),
+        ),
+      );
+    }
+
+    const supabase = getSupabase(c);
+    const result = await updateCourse(supabase, userId, courseId, parsed.data);
+
+    return respond(c, result);
+  });
+
+  // Instructor: 코스 상태 전환
+  app.patch('/api/instructor/courses/:id/status', async (c) => {
+    const logger = getLogger(c);
+    const courseId = c.req.param('id');
+    logger.info(`Update course status request received for ${courseId}`);
+
+    const userId = c.req.header('x-user-id');
+    if (!userId) {
+      return respond(
+        c,
+        failure(401, coursesErrorCodes.unauthorized, '인증이 필요합니다.'),
+      );
+    }
+
+    const body = await c.req.json();
+    const parsed = UpdateCourseStatusRequestSchema.safeParse(body);
+
+    if (!parsed.success) {
+      return respond(
+        c,
+        failure(
+          400,
+          coursesErrorCodes.invalidRequest,
+          '요청 데이터가 올바르지 않습니다.',
+          parsed.error.format(),
+        ),
+      );
+    }
+
+    const supabase = getSupabase(c);
+    const result = await updateCourseStatus(
+      supabase,
+      userId,
+      courseId,
+      parsed.data.status,
+    );
 
     return respond(c, result);
   });

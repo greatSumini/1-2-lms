@@ -97,3 +97,93 @@ export const CourseRowSchema = z.object({
 });
 
 export type CourseRow = z.infer<typeof CourseRowSchema>;
+
+// Instructor 코스 관리 스키마
+
+// 코스 생성 요청 스키마
+export const CreateCourseRequestSchema = z.object({
+  title: z.string().min(1, '제목은 필수 항목입니다.'),
+  description: z.string().min(1, '소개는 필수 항목입니다.'),
+  categoryId: z.string().uuid('올바른 카테고리를 선택해주세요.'),
+  difficultyId: z.string().uuid('올바른 난이도를 선택해주세요.'),
+  curriculum: z.string().optional().nullable(),
+});
+
+// 코스 수정 요청 스키마
+export const UpdateCourseRequestSchema = z.object({
+  title: z.string().min(1, '제목은 필수 항목입니다.').optional(),
+  description: z.string().min(1, '소개는 필수 항목입니다.').optional(),
+  categoryId: z.string().uuid('올바른 카테고리를 선택해주세요.').optional(),
+  difficultyId: z.string().uuid('올바른 난이도를 선택해주세요.').optional(),
+  curriculum: z.string().optional().nullable(),
+});
+
+// 코스 상태 전환 요청 스키마
+export const UpdateCourseStatusRequestSchema = z.object({
+  status: z.enum(['draft', 'published', 'archived']),
+});
+
+// 코스 생성 응답 스키마
+export const CreateCourseResponseSchema = z.object({
+  courseId: z.string().uuid(),
+  title: z.string(),
+  status: z.enum(['draft', 'published', 'archived']),
+  createdAt: z.string(),
+  message: z.string(),
+});
+
+// 코스 수정 응답 스키마
+export const UpdateCourseResponseSchema = z.object({
+  courseId: z.string().uuid(),
+  title: z.string(),
+  updatedAt: z.string(),
+  message: z.string(),
+});
+
+// 코스 상태 전환 응답 스키마
+export const UpdateCourseStatusResponseSchema = z.object({
+  courseId: z.string().uuid(),
+  status: z.enum(['draft', 'published', 'archived']),
+  archivedAssignmentsCount: z.number().int().optional(),
+  message: z.string(),
+});
+
+// 내 코스 아이템 스키마
+export const MyCourseItemSchema = z.object({
+  id: z.string().uuid(),
+  title: z.string(),
+  description: z.string(),
+  status: z.enum(['draft', 'published', 'archived']),
+  enrollmentsCount: z.number().int(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+  category: z.object({
+    id: z.string().uuid(),
+    name: z.string(),
+  }),
+  difficulty: z.object({
+    id: z.string().uuid(),
+    name: z.string(),
+    level: z.number().int(),
+  }),
+});
+
+// 내 코스 목록 응답 스키마
+export const MyCoursesResponseSchema = z.object({
+  courses: z.array(MyCourseItemSchema),
+  total: z.number().int(),
+});
+
+// TypeScript 타입 추출
+export type CreateCourseRequest = z.infer<typeof CreateCourseRequestSchema>;
+export type UpdateCourseRequest = z.infer<typeof UpdateCourseRequestSchema>;
+export type UpdateCourseStatusRequest = z.infer<
+  typeof UpdateCourseStatusRequestSchema
+>;
+export type CreateCourseResponse = z.infer<typeof CreateCourseResponseSchema>;
+export type UpdateCourseResponse = z.infer<typeof UpdateCourseResponseSchema>;
+export type UpdateCourseStatusResponse = z.infer<
+  typeof UpdateCourseStatusResponseSchema
+>;
+export type MyCourseItem = z.infer<typeof MyCourseItemSchema>;
+export type MyCoursesResponse = z.infer<typeof MyCoursesResponseSchema>;
