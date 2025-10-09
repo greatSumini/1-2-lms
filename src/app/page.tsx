@@ -33,7 +33,7 @@ export default async function RootPage() {
 
   // 3. 역할 기반 리다이렉트
   if (profileData.role === 'learner') {
-    redirect('/courses')
+    redirect('/dashboard')
   }
 
   if (profileData.role === 'instructor') {

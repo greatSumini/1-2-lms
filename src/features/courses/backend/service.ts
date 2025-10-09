@@ -16,6 +16,7 @@ import type {
   MyCourseItem,
   MyCoursesResponse,
   InstructorCourseDetailResponse,
+  MyEnrolledCoursesResponse,
 } from './schema';
 
 type CourseRowJoined = {
@@ -893,5 +894,94 @@ export const getInstructorCourseDetail = async (
       coursesErrorCodes.invalidRequest,
       err instanceof Error ? err.message : 'Unknown error',
     );
+  }
+};
+
+// Learner: 수강 중인 코스 목록 조회
+export const getMyEnrolledCourses = async (
+  supabase: SupabaseClient,
+  userId: string,
+): Promise<HandlerResult<MyEnrolledCoursesResponse, CoursesServiceError>> => {
+  try {
+    // 1. 수강 중인 코스 조회 (enrollments + courses 조인)
+    const { data: enrollments, error: enrollError } = await supabase
+      .from('enrollments')
+      .select(`
+        id,
+        enrolled_at,
+        course_id,
+        courses (
+          id,
+          title,
+          description,
+          categories (name),
+          difficulty_levels (name),
+          profiles (name)
+        )
+      `)
+      .eq('learner_id', userId)
+      .is('cancelled_at', null)
+      .order('enrolled_at', { ascending: false });
+
+    if (enrollError) {
+      return failure(500, coursesErrorCodes.databaseError, '수강 중인 코스 조회에 실패했습니다.');
+    }
+
+    if (!enrollments || enrollments.length === 0) {
+      return success({ courses: [] });
+    }
+
+    // 2. 각 코스의 과제 진행률 계산
+    const coursesWithProgress = await Promise.all(
+      enrollments.map(async (enrollment) => {
+        const courseId = enrollment.course_id;
+
+        // 전체 과제 수 조회
+        const { data: assignments } = await supabase
+          .from('assignments')
+          .select('id')
+          .eq('course_id', courseId)
+          .eq('status', 'published');
+
+        const totalAssignments = assignments?.length || 0;
+
+        // 완료한 과제 수 조회 (제출 + 채점완료)
+        const { data: submissions } = await supabase
+          .from('submissions')
+          .select('assignment_id')
+          .eq('learner_id', userId)
+          .in('status', ['graded', 'resubmission_required']);
+
+        const completedAssignmentIds = new Set(submissions?.map(s => s.assignment_id) || []);
+        const completedAssignments = completedAssignmentIds.size;
+
+        const progress = totalAssignments > 0
+          ? Math.round((completedAssignments / totalAssignments) * 100)
+          : 0;
+
+        const course = enrollment.courses as any;
+        const category = course.categories as any;
+        const difficulty = course.difficulty_levels as any;
+        const instructor = course.profiles as any;
+
+        return {
+          enrollmentId: enrollment.id,
+          courseId: course.id,
+          courseTitle: course.title,
+          courseDescription: course.description,
+          categoryName: category?.name || '',
+          difficultyName: difficulty?.name || '',
+          instructorName: instructor?.name || '',
+          enrolledAt: enrollment.enrolled_at,
+          progress,
+          totalAssignments,
+          completedAssignments,
+        };
+      })
+    );
+
+    return success({ courses: coursesWithProgress });
+  } catch (error) {
+    return failure(500, coursesErrorCodes.unknown, '알 수 없는 오류가 발생했습니다.');
   }
 };

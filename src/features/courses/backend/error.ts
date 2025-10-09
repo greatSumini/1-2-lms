@@ -7,6 +7,8 @@ export const coursesErrorCodes = {
   enrollmentFailed: 'COURSES_ENROLLMENT_FAILED',
   unenrollmentFailed: 'COURSES_UNENROLLMENT_FAILED',
   unauthorized: 'COURSES_UNAUTHORIZED',
+  databaseError: 'COURSES_DATABASE_ERROR',
+  unknown: 'COURSES_UNKNOWN_ERROR',
 
   // Instructor 관리 관련 에러 코드
   notInstructor: 'COURSES_NOT_INSTRUCTOR',

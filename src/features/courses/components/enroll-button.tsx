@@ -17,12 +17,14 @@ import { useEnrollmentStatus } from '../hooks/useEnrollmentStatus';
 import { useState } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 
 type EnrollButtonProps = {
   courseId: string;
 };
 
 export const EnrollButton = ({ courseId }: EnrollButtonProps) => {
+  const router = useRouter();
   const { toast } = useToast();
   const [showUnenrollDialog, setShowUnenrollDialog] = useState(false);
 
@@ -37,8 +39,10 @@ export const EnrollButton = ({ courseId }: EnrollButtonProps) => {
       await enrollMutation.mutateAsync(courseId);
       toast({
         title: '수강신청 완료',
-        description: '수강신청이 완료되었습니다.',
+        description: '과제를 시작해보세요!',
       });
+      // 수강신청 후 내 코스 상세 페이지로 이동
+      router.push(`/courses/my/${courseId}`);
     } catch (error) {
       toast({
         title: '수강신청 실패',

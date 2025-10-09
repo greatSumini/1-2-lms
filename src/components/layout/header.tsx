@@ -4,6 +4,8 @@ import { useCurrentUser } from '@/features/auth/hooks/useCurrentUser';
 import { useProfile } from '@/features/profile/hooks/useProfile';
 import { useLogout } from '@/features/auth/hooks/useLogout';
 import { Button } from '@/components/ui/button';
+import { NavigationMenu } from './navigation-menu';
+import Link from 'next/link';
 
 const ROLE_LABELS = {
   learner: '학습자',
@@ -26,10 +28,16 @@ export const Header = () => {
   };
 
   return (
-    <header className="border-b bg-white">
+    <header className="border-b bg-white sticky top-0 z-50">
       <div className="container mx-auto flex items-center justify-between px-4 py-3">
-        <div className="flex items-center gap-4">
-          <h1 className="text-xl font-bold">LMS</h1>
+        <div className="flex items-center gap-6">
+          <Link href="/" className="flex items-center gap-2">
+            <h1 className="text-xl font-bold">LMS</h1>
+          </Link>
+
+          {profile && (
+            <NavigationMenu role={profile.role as 'learner' | 'instructor' | 'operator'} />
+          )}
         </div>
 
         <div className="flex items-center gap-4">

@@ -211,3 +211,24 @@ export type MyCoursesResponse = z.infer<typeof MyCoursesResponseSchema>;
 export type InstructorCourseDetailResponse = z.infer<
   typeof InstructorCourseDetailResponseSchema
 >;
+
+// Learner: 수강 중인 코스 목록 조회
+export const MyEnrolledCoursesResponseSchema = z.object({
+  courses: z.array(
+    z.object({
+      enrollmentId: z.string(),
+      courseId: z.string(),
+      courseTitle: z.string(),
+      courseDescription: z.string(),
+      categoryName: z.string(),
+      difficultyName: z.string(),
+      instructorName: z.string(),
+      enrolledAt: z.string(),
+      progress: z.number(),
+      totalAssignments: z.number(),
+      completedAssignments: z.number(),
+    })
+  ),
+});
+
+export type MyEnrolledCoursesResponse = z.infer<typeof MyEnrolledCoursesResponseSchema>;

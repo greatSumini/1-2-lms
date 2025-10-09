@@ -22,6 +22,7 @@ import {
   updateCourseStatus,
   getMyCourses,
   getInstructorCourseDetail,
+  getMyEnrolledCourses,
 } from './service';
 import { coursesErrorCodes } from './error';
 
@@ -263,6 +264,25 @@ export const registerCoursesRoutes = (app: Hono<AppEnv>) => {
       courseId,
       parsed.data.status,
     );
+
+    return respond(c, result);
+  });
+
+  // Learner: 수강 중인 코스 목록 조회
+  app.get('/api/learner/courses/enrolled', async (c) => {
+    const logger = getLogger(c);
+    logger.info('Get my enrolled courses request received');
+
+    const userId = c.req.header('x-user-id');
+    if (!userId) {
+      return respond(
+        c,
+        failure(401, coursesErrorCodes.unauthorized, '인증이 필요합니다.'),
+      );
+    }
+
+    const supabase = getSupabase(c);
+    const result = await getMyEnrolledCourses(supabase, userId);
 
     return respond(c, result);
   });

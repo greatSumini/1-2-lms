@@ -29,4 +29,8 @@ export {
   type MyCourseItem,
   type MyCoursesResponse,
   type InstructorCourseDetailResponse,
+
+  // Learner DTO
+  MyEnrolledCoursesResponseSchema,
+  type MyEnrolledCoursesResponse,
 } from '@/features/courses/backend/schema';
