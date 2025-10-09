@@ -63,6 +63,7 @@ export const signupUser = async (
     .from(PROFILES_TABLE)
     .insert({
       id: userId,
+      email,
       role,
       name,
       phone: normalizedPhone,
@@ -109,7 +110,7 @@ export const signupUser = async (
     }
   }
 
-  const redirectTo = role === 'learner' ? '/courses' : '/dashboard';
+  const redirectTo = role === 'learner' ? '/courses' : '/instructor/dashboard';
 
   return success(
     {
@@ -119,4 +120,20 @@ export const signupUser = async (
     },
     201,
   );
+};
+
+export const logoutUser = async (
+  client: SupabaseClient,
+): Promise<HandlerResult<{ success: boolean }, AuthServiceError, unknown>> => {
+  const { error } = await client.auth.signOut();
+
+  if (error) {
+    return failure(
+      500,
+      authErrorCodes.authCreationFailed,
+      '로그아웃에 실패했습니다.',
+    );
+  }
+
+  return success({ success: true }, 200);
 };

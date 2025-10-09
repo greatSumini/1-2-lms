@@ -50,3 +50,10 @@ export const ProfileRowSchema = z.object({
 });
 
 export type ProfileRow = z.infer<typeof ProfileRowSchema>;
+
+// Logout schema
+export const LogoutResponseSchema = z.object({
+  success: z.boolean(),
+});
+
+export type LogoutResponse = z.infer<typeof LogoutResponseSchema>;

@@ -10,7 +10,7 @@ import {
   type AppEnv,
 } from '@/backend/hono/context';
 import { SignupRequestSchema } from '@/features/auth/backend/schema';
-import { signupUser } from './service';
+import { signupUser, logoutUser } from './service';
 import {
   authErrorCodes,
   type AuthServiceError,
@@ -52,6 +52,20 @@ export const registerAuthRoutes = (app: Hono<AppEnv>) => {
       }
 
       return respond(c, result);
+    }
+
+    return respond(c, result);
+  });
+
+  app.post('/api/auth/logout', async (c) => {
+    const logger = getLogger(c);
+    logger.info('Logout request received at /auth/logout');
+
+    const supabase = getSupabase(c);
+    const result = await logoutUser(supabase);
+
+    if (!result.ok) {
+      logger.error('Failed to logout user');
     }
 
     return respond(c, result);
