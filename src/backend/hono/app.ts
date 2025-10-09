@@ -6,6 +6,7 @@ import { registerAuthRoutes } from '@/features/auth/backend/route';
 import { registerCoursesRoutes } from '@/features/courses/backend/route';
 import { registerDashboardRoutes } from '@/features/dashboard/backend/route';
 import { registerAssignmentsRoutes } from '@/features/assignments/backend/route';
+import { registerGradesRoutes } from '@/features/grades/backend/route';
 import { registerExampleRoutes } from '@/features/example/backend/route';
 import type { AppEnv } from '@/backend/hono/context';
 
@@ -26,6 +27,7 @@ export const createHonoApp = () => {
   registerCoursesRoutes(app);
   registerDashboardRoutes(app);
   registerAssignmentsRoutes(app);
+  registerGradesRoutes(app);
   registerExampleRoutes(app);
 
   app.notFound((c) => {
