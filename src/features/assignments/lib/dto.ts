@@ -36,4 +36,16 @@ export {
   type SubmissionItem,
   type SubmissionsQuery,
   type AssignmentSubmissionsResponse,
+
+  // Grading DTO
+  GradeSubmissionRequestSchema,
+  RequestResubmissionRequestSchema,
+  GradeSubmissionResponseSchema,
+  RequestResubmissionResponseSchema,
+  SubmissionDetailResponseSchema,
+  type GradeSubmissionRequest,
+  type RequestResubmissionRequest,
+  type GradeSubmissionResponse,
+  type RequestResubmissionResponse,
+  type SubmissionDetailResponse,
 } from '@/features/assignments/backend/schema';

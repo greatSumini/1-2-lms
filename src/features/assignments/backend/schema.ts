@@ -205,3 +205,67 @@ export type MyAssignmentsResponse = z.infer<typeof MyAssignmentsResponseSchema>;
 export type SubmissionItem = z.infer<typeof SubmissionItemSchema>;
 export type SubmissionsQuery = z.infer<typeof SubmissionsQuerySchema>;
 export type AssignmentSubmissionsResponse = z.infer<typeof AssignmentSubmissionsResponseSchema>;
+
+// 채점 요청 스키마
+export const GradeSubmissionRequestSchema = z.object({
+  score: z.number()
+    .min(0, '점수는 0 이상이어야 합니다.')
+    .max(100, '점수는 100 이하여야 합니다.'),
+  feedback: z.string().min(1, '피드백은 필수 항목입니다.'),
+});
+
+// 재제출 요청 스키마
+export const RequestResubmissionRequestSchema = z.object({
+  score: z.number()
+    .min(0, '점수는 0 이상이어야 합니다.')
+    .max(100, '점수는 100 이하여야 합니다.')
+    .optional()
+    .nullable(),
+  feedback: z.string().min(1, '피드백은 필수 항목입니다.'),
+});
+
+// 채점 응답 스키마
+export const GradeSubmissionResponseSchema = z.object({
+  submissionId: z.string().uuid(),
+  assignmentId: z.string().uuid(),
+  status: z.literal('graded'),
+  score: z.number(),
+  gradedAt: z.string(),
+  message: z.string(),
+});
+
+// 재제출 요청 응답 스키마
+export const RequestResubmissionResponseSchema = z.object({
+  submissionId: z.string().uuid(),
+  assignmentId: z.string().uuid(),
+  status: z.literal('resubmission_required'),
+  score: z.number().nullable(),
+  gradedAt: z.string(),
+  message: z.string(),
+});
+
+// 제출물 상세 조회 응답 스키마 (강사용)
+export const SubmissionDetailResponseSchema = z.object({
+  id: z.string().uuid(),
+  assignmentId: z.string().uuid(),
+  assignmentTitle: z.string(),
+  assignmentDueDate: z.string(),
+  assignmentAllowResubmit: z.boolean(),
+  learnerId: z.string().uuid(),
+  learnerName: z.string(),
+  submissionText: z.string(),
+  submissionLink: z.string().nullable(),
+  submittedAt: z.string(),
+  isLate: z.boolean(),
+  score: z.number().nullable(),
+  feedback: z.string().nullable(),
+  status: z.enum(['submitted', 'graded', 'resubmission_required']),
+  gradedAt: z.string().nullable(),
+});
+
+// TypeScript 타입 추출
+export type GradeSubmissionRequest = z.infer<typeof GradeSubmissionRequestSchema>;
+export type RequestResubmissionRequest = z.infer<typeof RequestResubmissionRequestSchema>;
+export type GradeSubmissionResponse = z.infer<typeof GradeSubmissionResponseSchema>;
+export type RequestResubmissionResponse = z.infer<typeof RequestResubmissionResponseSchema>;
+export type SubmissionDetailResponse = z.infer<typeof SubmissionDetailResponseSchema>;

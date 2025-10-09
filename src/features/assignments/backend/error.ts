@@ -29,6 +29,14 @@ export const assignmentsErrorCodes = {
   closeFailed: 'ASSIGNMENTS_CLOSE_FAILED',
   missingRequiredFields: 'ASSIGNMENTS_MISSING_REQUIRED_FIELDS',
   weightWarning: 'ASSIGNMENTS_WEIGHT_WARNING',
+
+  // 채점 관련 에러 코드
+  invalidScore: 'ASSIGNMENTS_INVALID_SCORE',
+  feedbackRequired: 'ASSIGNMENTS_FEEDBACK_REQUIRED',
+  gradeFailed: 'ASSIGNMENTS_GRADE_FAILED',
+  requestResubmissionFailed: 'ASSIGNMENTS_REQUEST_RESUBMISSION_FAILED',
+  resubmitNotAllowedForAssignment: 'ASSIGNMENTS_RESUBMIT_NOT_ALLOWED_FOR_ASSIGNMENT',
+  cannotGradeOwnSubmission: 'ASSIGNMENTS_CANNOT_GRADE_OWN_SUBMISSION',
 } as const;
 
 export type AssignmentsServiceError = (typeof assignmentsErrorCodes)[keyof typeof assignmentsErrorCodes];

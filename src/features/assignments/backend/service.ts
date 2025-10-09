@@ -18,6 +18,11 @@ import type {
   MyAssignmentsResponse,
   AssignmentSubmissionsResponse,
   SubmissionItem,
+  GradeSubmissionRequest,
+  GradeSubmissionResponse,
+  RequestResubmissionRequest,
+  RequestResubmissionResponse,
+  SubmissionDetailResponse,
 } from './schema';
 
 /**
@@ -1175,6 +1180,322 @@ export const getAssignmentSubmissions = async (
     return failure(
       500,
       assignmentsErrorCodes.invalidRequest,
+      err instanceof Error ? err.message : 'Unknown error',
+    );
+  }
+};
+
+/**
+ * 강사용: 제출물 상세 조회
+ */
+export const getSubmissionDetail = async (
+  supabase: SupabaseClient,
+  instructorId: string,
+  submissionId: string,
+): Promise<HandlerResult<SubmissionDetailResponse, AssignmentsServiceError>> => {
+  try {
+    const { data: submission, error: submissionError } = await supabase
+      .from('submissions')
+      .select(
+        `
+        id,
+        assignment_id,
+        learner_id,
+        submission_text,
+        submission_link,
+        submitted_at,
+        is_late,
+        score,
+        feedback,
+        status,
+        graded_at,
+        assignments!inner(
+          id,
+          title,
+          due_date,
+          allow_resubmit,
+          course_id
+        ),
+        profiles!submissions_learner_id_fkey(name)
+      `,
+      )
+      .eq('id', submissionId)
+      .single();
+
+    if (submissionError || !submission) {
+      return failure(
+        404,
+        assignmentsErrorCodes.submissionNotFound,
+        '제출물을 찾을 수 없습니다.',
+      );
+    }
+
+    const assignment = submission.assignments as any;
+    const isOwner = await checkCourseOwnership(
+      supabase,
+      assignment.course_id,
+      instructorId,
+    );
+
+    if (!isOwner) {
+      return failure(403, assignmentsErrorCodes.notOwner, '권한이 없습니다.');
+    }
+
+    const profile = submission.profiles as any;
+
+    return success({
+      id: submission.id,
+      assignmentId: submission.assignment_id,
+      assignmentTitle: assignment.title,
+      assignmentDueDate: assignment.due_date,
+      assignmentAllowResubmit: assignment.allow_resubmit,
+      learnerId: submission.learner_id,
+      learnerName: profile?.name || '',
+      submissionText: submission.submission_text,
+      submissionLink: submission.submission_link,
+      submittedAt: submission.submitted_at,
+      isLate: submission.is_late,
+      score: submission.score,
+      feedback: submission.feedback,
+      status: submission.status as 'submitted' | 'graded' | 'resubmission_required',
+      gradedAt: submission.graded_at,
+    });
+  } catch (err) {
+    return failure(
+      500,
+      assignmentsErrorCodes.invalidRequest,
+      err instanceof Error ? err.message : 'Unknown error',
+    );
+  }
+};
+
+/**
+ * 강사용: 채점 완료
+ */
+export const gradeSubmission = async (
+  supabase: SupabaseClient,
+  instructorId: string,
+  submissionId: string,
+  data: GradeSubmissionRequest,
+): Promise<HandlerResult<GradeSubmissionResponse, AssignmentsServiceError>> => {
+  try {
+    const { data: submission, error: submissionError } = await supabase
+      .from('submissions')
+      .select(
+        `
+        id,
+        assignment_id,
+        learner_id,
+        status,
+        assignments!inner(
+          id,
+          course_id
+        )
+      `,
+      )
+      .eq('id', submissionId)
+      .single();
+
+    if (submissionError || !submission) {
+      return failure(
+        404,
+        assignmentsErrorCodes.submissionNotFound,
+        '제출물을 찾을 수 없습니다.',
+      );
+    }
+
+    const assignment = submission.assignments as any;
+    const isOwner = await checkCourseOwnership(
+      supabase,
+      assignment.course_id,
+      instructorId,
+    );
+
+    if (!isOwner) {
+      return failure(403, assignmentsErrorCodes.notOwner, '권한이 없습니다.');
+    }
+
+    if (submission.learner_id === instructorId) {
+      return failure(
+        403,
+        assignmentsErrorCodes.cannotGradeOwnSubmission,
+        '본인의 제출물은 채점할 수 없습니다.',
+      );
+    }
+
+    if (data.score < 0 || data.score > 100) {
+      return failure(
+        400,
+        assignmentsErrorCodes.invalidScore,
+        '점수는 0에서 100 사이의 값이어야 합니다.',
+      );
+    }
+
+    if (!data.feedback || data.feedback.trim().length === 0) {
+      return failure(
+        400,
+        assignmentsErrorCodes.feedbackRequired,
+        '피드백은 필수 입력 항목입니다.',
+      );
+    }
+
+    const now = new Date().toISOString();
+    const { data: updated, error: updateError } = await supabase
+      .from('submissions')
+      .update({
+        score: data.score,
+        feedback: data.feedback,
+        status: 'graded',
+        graded_at: now,
+      })
+      .eq('id', submissionId)
+      .select('id, assignment_id, status, score, graded_at')
+      .single();
+
+    if (updateError || !updated) {
+      return failure(
+        500,
+        assignmentsErrorCodes.gradeFailed,
+        updateError?.message || '채점 중 오류가 발생했습니다.',
+      );
+    }
+
+    return success({
+      submissionId: updated.id,
+      assignmentId: updated.assignment_id,
+      status: 'graded' as const,
+      score: updated.score as number,
+      gradedAt: updated.graded_at as string,
+      message: '채점이 완료되었습니다.',
+    });
+  } catch (err) {
+    return failure(
+      500,
+      assignmentsErrorCodes.gradeFailed,
+      err instanceof Error ? err.message : 'Unknown error',
+    );
+  }
+};
+
+/**
+ * 강사용: 재제출 요청
+ */
+export const requestResubmission = async (
+  supabase: SupabaseClient,
+  instructorId: string,
+  submissionId: string,
+  data: RequestResubmissionRequest,
+): Promise<HandlerResult<RequestResubmissionResponse, AssignmentsServiceError>> => {
+  try {
+    const { data: submission, error: submissionError } = await supabase
+      .from('submissions')
+      .select(
+        `
+        id,
+        assignment_id,
+        learner_id,
+        status,
+        assignments!inner(
+          id,
+          course_id,
+          allow_resubmit
+        )
+      `,
+      )
+      .eq('id', submissionId)
+      .single();
+
+    if (submissionError || !submission) {
+      return failure(
+        404,
+        assignmentsErrorCodes.submissionNotFound,
+        '제출물을 찾을 수 없습니다.',
+      );
+    }
+
+    const assignment = submission.assignments as any;
+    const isOwner = await checkCourseOwnership(
+      supabase,
+      assignment.course_id,
+      instructorId,
+    );
+
+    if (!isOwner) {
+      return failure(403, assignmentsErrorCodes.notOwner, '권한이 없습니다.');
+    }
+
+    if (submission.learner_id === instructorId) {
+      return failure(
+        403,
+        assignmentsErrorCodes.cannotGradeOwnSubmission,
+        '본인의 제출물에는 재제출을 요청할 수 없습니다.',
+      );
+    }
+
+    if (!assignment.allow_resubmit) {
+      return failure(
+        403,
+        assignmentsErrorCodes.resubmitNotAllowedForAssignment,
+        '이 과제는 재제출이 허용되지 않습니다.',
+      );
+    }
+
+    if (!data.feedback || data.feedback.trim().length === 0) {
+      return failure(
+        400,
+        assignmentsErrorCodes.feedbackRequired,
+        '피드백은 필수 입력 항목입니다.',
+      );
+    }
+
+    if (data.score !== undefined && data.score !== null) {
+      if (data.score < 0 || data.score > 100) {
+        return failure(
+          400,
+          assignmentsErrorCodes.invalidScore,
+          '점수는 0에서 100 사이의 값이어야 합니다.',
+        );
+      }
+    }
+
+    const now = new Date().toISOString();
+    const updateData: any = {
+      feedback: data.feedback,
+      status: 'resubmission_required',
+      graded_at: now,
+    };
+
+    if (data.score !== undefined && data.score !== null) {
+      updateData.score = data.score;
+    }
+
+    const { data: updated, error: updateError } = await supabase
+      .from('submissions')
+      .update(updateData)
+      .eq('id', submissionId)
+      .select('id, assignment_id, status, score, graded_at')
+      .single();
+
+    if (updateError || !updated) {
+      return failure(
+        500,
+        assignmentsErrorCodes.requestResubmissionFailed,
+        updateError?.message || '재제출 요청 중 오류가 발생했습니다.',
+      );
+    }
+
+    return success({
+      submissionId: updated.id,
+      assignmentId: updated.assignment_id,
+      status: 'resubmission_required' as const,
+      score: updated.score,
+      gradedAt: updated.graded_at as string,
+      message: '재제출 요청이 완료되었습니다.',
+    });
+  } catch (err) {
+    return failure(
+      500,
+      assignmentsErrorCodes.requestResubmissionFailed,
       err instanceof Error ? err.message : 'Unknown error',
     );
   }
